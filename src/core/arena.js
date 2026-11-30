@@ -208,7 +208,7 @@ const ARENA = {
       S.crateAt = time + Math.min(50, 24 + S.wave * 3); this._call('Health crate ' + (sd > 0 ? 'to the right' : 'to the left'));
     }
     for (const G of S.groups) if (G.type === 'swarm') this._arenaSwarm(G, dt, ship, fwd, u);
-    let lock = null, lockAng = LOCK;
+    let lock = null, lockAng = LOCK * (this.aim || 1);
     for (const t of this.list) {
       if (t.state !== 1) continue;
       if (t.flinch > 0) t.flinch -= dt;

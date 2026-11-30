@@ -132,6 +132,10 @@ export class Pilot {
     // visitor (_stage, _stageEnd). All of it is the pilot being 'on' with stage set: the engine takes its lens from
     // here and calls fly() as ever, and fly() plays the scene. A run that ends is told to onDown (main.js: the board).
     this.stage = false; this.st = null; this.grounded = false; this.onDown = () => {};
+    // ON A PHONE (ui/touch.js): a stick under the left thumb (tx, ty: how far it is pushed, -1 to 1) and buttons under
+    // the right, which call stick, press, fire, rocket and move below. autoFire: the lasers fire by themselves while
+    // the aiming mark has a target, since two thumbs cannot steer, hold the trigger and work the buttons at once.
+    this.tx = 0; this.ty = 0; this.autoFire = false;
     // HOW THE FLIGHT FEELS (the first of three passes on it: the engine, the thrust and the speed). The jet has a sound
     // of its own (jetsound.js). Lighting the afterburner is an event: a knock, a shove forward, the flame goes long,
     // wide and orange, the lens widens and falls back, and the air streaks past. The brake is one too: panels stand up
@@ -410,6 +414,17 @@ export class Pilot {
 
   _low(lv) { this.low = lv | 0; document.body.classList.toggle('lowhp', this.low > 0); document.body.classList.toggle('lowhp2', this.low > 1); }   // 0 well, 1 under 30 health, 2 under 15
 
+  // what the touch controls ask for (ui/touch.js)
+  stick(x, y) { this.tx = clamp(x || 0, -1, 1); this.ty = clamp(y || 0, -1, 1); }
+  press(code, down) { if (down && (!this.on || this.stage)) return; if (down) { this.sound.wake(); this.held.add(code); } else this.held.delete(code); }
+  fire(down) { if (down && (!this.on || this.stage)) return; if (down) this.sound.wake(); this.trigger = !!down; }
+  rocket() { if (this.on && !this.stage) this.rocketNow = true; }
+  move(kind) {
+    if (!this.on || this.stage || this.spin || this.loop || this.time < this.rollAt) return;
+    if (kind === 'roll') { const way = this.tx < -0.25 ? 1 : this.tx > 0.25 ? -1 : this.turn < -0.15 ? -1 : 1; this.spin = way * TURN; this.sound.play('whoosh', -way, false); }   // (the way the stick leans, or into the turn)
+    else { this.tapPitch = this.pitch; this._flipStart(kind === 'turn'); }
+  }
+
   toggle() { if (this.stage) return this.on; if (this.on) this.leave(); else this.enter(); return this.on; }
 
   enter() {
@@ -461,6 +476,7 @@ export class Pilot {
     S.cat.set(this.ship.x - 2.5 * u, S.floor, this.ship.z + 1.5 * u); S.from.copy(S.cat);
     S.mount.set(this.ship.x - 0.85 * u, S.floor, this.ship.z - 0.2 * u);
     S.camT.set(this.ship.x - 2.7 * u, S.floor + 1.55 * u, this.ship.z + 7.6 * u); S.look.set(this.ship.x + 2.6 * u, S.floor + 0.25 * u, this.ship.z - 3 * u);   // (both stand left of the middle: the page's panels are on the right)
+    if (window.innerHeight > window.innerWidth * 1.05) { S.camT.set(this.ship.x - 1.3 * u, S.floor + 2.2 * u, this.ship.z + 14.5 * u); S.look.set(this.ship.x - 1.3 * u, S.floor - 1.3 * u, this.ship.z - 3 * u); }   // (a phone held upright: from further back, both in the narrow picture)
     this.pos.copy(S.camT); _m.lookAt(S.camT, S.look, Y); this.quat.setFromRotationMatrix(_m); S.qT.copy(this.quat);
     S.catYaw = S.home = Math.atan2(-(S.camT.x - S.cat.x), -(S.camT.z - S.cat.z)) * 0.72;   // (turned most of the way to the lens: a little of his side shows)
     this.fov = 0.86; this.stage = true; this.grounded = true; this.on = true;
@@ -545,7 +561,7 @@ export class Pilot {
   leave(quiet) {
     const e = this.e, A = e.cur;
     if (this.stage) return;
-    this.on = false; this.held.clear(); this.drag = false; this.trigger = false;
+    this.on = false; this.held.clear(); this.drag = false; this.trigger = false; this.tx = this.ty = 0;
     this.fov = 1; this.sound.stop(); this._low(0);
     this.targets.detach();   // the targets, the enemies and the bolts leave the world's scene with the jet
     if (document.pointerLockElement === this.canvas) { try { document.exitPointerLock(); } catch (err) { /* released already */ } }
@@ -568,8 +584,8 @@ export class Pilot {
     const u = this.unit;
 
     // steering: the keys (eased, so a tap is a nudge) and the mouse (as it comes)
-    const kx = (h.has('KeyA') || h.has('ArrowLeft') ? 1 : 0) - (h.has('KeyD') || h.has('ArrowRight') ? 1 : 0);
-    const ky = this.loop ? 0 : (h.has('KeyW') || h.has('ArrowUp') ? 1 : 0) - (h.has('KeyS') || h.has('ArrowDown') ? 1 : 0);   // (in a backflip the keys do not climb or dive: the second tap is still down)
+    const kx = (h.has('KeyA') || h.has('ArrowLeft') ? 1 : 0) - (h.has('KeyD') || h.has('ArrowRight') ? 1 : 0) - this.tx * 1.3;   // (the keys, and a phone's stick)
+    const ky = this.loop ? 0 : (h.has('KeyW') || h.has('ArrowUp') ? 1 : 0) - (h.has('KeyS') || h.has('ArrowDown') ? 1 : 0) - this.ty * 1.25;   // (in a backflip the keys do not climb or dive: the second tap is still down)
     this.sx += (kx - this.sx) * ease(dt, 7); this.sy += (ky - this.sy) * ease(dt, 7);
     const dYaw = this.sx * 1.45 * dt + this.mx, dPitch = this.sy * 1.1 * dt + this.my; this.mx = this.my = 0;
     this.yaw += dYaw; this.pitch = clamp(this.pitch + dPitch, -PITCH, PITCH);
@@ -728,7 +744,7 @@ export class Pilot {
   _fire(dt, fwd) {
     const u = this.unit;
     this.cool -= dt;
-    if ((this.trigger || this.held.has('Space')) && this.cool <= 0) {
+    if ((this.trigger || this.held.has('Space') || (this.autoFire && this.targets.locked && !this.flip)) && this.cool <= 0) {
       this.cool = FIRE_EVERY;
       const b = this.bolts.find((x) => x.life <= 0);
       if (b) {

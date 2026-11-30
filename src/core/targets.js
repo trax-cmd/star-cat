@@ -812,7 +812,7 @@ export class Targets {
     }
     const lens = cam ? _lens.copy(cam.position) : _lens.copy(ship);   // where the lens is
     if (!this.arena) this._guide(A, dt, ship, track, u, cam, lens);
-    let lock = null, lockAng = LOCK;
+    let lock = null, lockAng = LOCK * (this.aim || 1);   // (aim: wider for a thumb on a phone's stick, pilot.js)
     // (in the arena the enemies fly by arena.js: nothing of theirs is a place on the route)
     if (this.arena) { const r = this._arena(A, dt, ship, fwd, u, speed, rolling, lens); lock = r.lock; lockAng = r.ang; }
     else for (const t of this.list) {

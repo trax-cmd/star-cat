@@ -33,6 +33,18 @@ const KEYS = [
   ['Esc', 'Free the mouse'],
 ];
 
+// what the same controls are on a touch screen (ui/touch.js)
+const TOUCH = [
+  ['Left thumb', 'Steer: a stick comes up under it'],
+  ['Fire', 'Lasers. They also fire by themselves on a target the mark has taken'],
+  ['Rocket', 'Homing rockets'],
+  ['Boost', 'Afterburner, while held'],
+  ['Brake', 'Air brake, while held'],
+  ['Roll, Flip, Turn', 'Barrel roll, backflip, U-turn'],
+  [String.fromCharCode(8801), 'Pause, sound, full screen'],
+];
+const onTouch = () => { try { return matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)); } catch (err) { return false; } };
+
 function board(into, rows, mark, battle) {
   into.textContent = '';
   if (!rows.length) { into.appendChild(el('div', null, 'No runs on the board yet. Yours could be the first.')).className = 'sc-none'; return; }
@@ -49,6 +61,7 @@ function board(into, rows, mark, battle) {
 // onStart: the visitor asks to fly. onAgain: another run, from where the journey is. Returns what main.js calls.
 // battle: this page is the Battle for New York itself (it has no title page; its runs go on their own board)
 export function setupStarCat({ onStart, onAgain, battle }) {
+  const touch = onTouch();   // a phone or a tablet: its own controls are listed, and nothing is said about keys
   // ---------- the title page ----------
   const title = el('div', 'sc-title'); title.hidden = true;
   const logo = el('div', 'sc-logo'); logo.appendChild(el('span', null, 'Star')); logo.appendChild(el('span', 'sc-logo-b', 'Cat'));
@@ -59,12 +72,12 @@ export function setupStarCat({ onStart, onAgain, battle }) {
   const toBattle = () => { location.href = location.pathname + '?battle=manhattan-at-dusk'; };
   fight.onclick = toBattle;
   const row0 = el('div', 'sc-row'); row0.appendChild(start); row0.appendChild(fight);
-  const foot = el('div', 'sc-foot'); foot.appendChild(row0); foot.appendChild(el('div', 'sc-hint', 'Enter to start  ' + String.fromCharCode(183) + '  B for the battle'));
+  const foot = el('div', 'sc-foot'); foot.appendChild(row0); foot.appendChild(el('div', 'sc-hint', touch ? 'Best with the phone held sideways' : 'Enter to start  ' + String.fromCharCode(183) + '  B for the battle'));
   const right = el('div', 'sc-right');
   const how = el('div', null); how.className = 'sc-card'; how.appendChild(el('h3', null, 'How to play'));
   const ul = el('ul'); for (const h of HOW) ul.appendChild(el('li', null, h)); how.appendChild(ul);
   const keys = el('div', null); keys.className = 'sc-card'; keys.appendChild(el('h3', null, 'Controls'));
-  const dl = el('dl'); for (const [k, v] of KEYS) { dl.appendChild(el('dt', null, k)); dl.appendChild(el('dd', null, v)); } keys.appendChild(dl);
+  const dl = el('dl'); for (const [k, v] of touch ? TOUCH : KEYS) { dl.appendChild(el('dt', null, k)); dl.appendChild(el('dd', null, v)); } keys.appendChild(dl);
   const best = el('div', null); best.className = 'sc-card'; best.appendChild(el('h3', null, 'Best runs')); const bestRows = el('div', 'sc-best'); best.appendChild(bestRows);
   right.appendChild(how); right.appendChild(keys); right.appendChild(best);
   // the credit the licence asks for: what this is built on, by whom, under what terms, and that it was changed

@@ -1,5 +1,6 @@
 import { Engine } from './core/engine.js';
 import { setupStarCat } from './ui/starcat-ui.js';
+import { setupTouch } from './ui/touch.js';
 import { Pilot } from './core/pilot.js';
 import { CrashLog } from './core/crash.js';
 import * as REGISTRY from './worlds/index.js';
@@ -409,6 +410,10 @@ async function boot() {
     battle: !!battle,
   });
   pilot.onDown = (info) => starcat.over(info);
+  // ON A PHONE (ui/touch.js): a stick and buttons over the picture while the jet is flown. Put up on a touch screen, or at
+  // the first touch on any other (a laptop with one).
+  { let made = false; const touchOn = () => { if (made) return; made = true; setupTouch(pilot, () => wake()); pilot.autoFire = true; pilot.targets.aim = 1.9; document.body.classList.add('touch'); };
+    if (coarse || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))) touchOn(); else window.addEventListener('touchstart', touchOn, { once: true, passive: true }); }
   if (ante && !fly && !only && q.get('title') !== '0' && q.get('hud') !== '0') { pilot.stageBegin(); starcat.title(); }
   if (fly) {   // free flight: the jet is taken as soon as the world is on screen (T still hands it back and takes it again)
     pilot.free = true; document.body.classList.add(battle ? 'battle' : 'freefly');
@@ -456,7 +461,7 @@ async function boot() {
   const rest = () => { clearTimeout(idle); document.body.classList.remove('active'); document.body.classList.add('idle'); shareMenu(false); };
   function wake(ev) {
     // while the viewer flies, looking around and holding a flight key do not bring the bar up: a plain mouse move still does
-    if (ev && pilot.on && ((ev.type === 'mousemove' && pilot.looking()) || (ev.type === 'keydown' && pilot.owns(ev)) || (ev.type === 'pointerdown' && ev.target === $('view')))) return;
+    if (ev && pilot.on && ((ev.type === 'mousemove' && pilot.looking()) || (ev.type === 'keydown' && pilot.owns(ev)) || (ev.type === 'pointerdown' && ev.target === $('view')) || (ev.target && ev.target.closest && ev.target.closest('#touch')))) return;   // (nor does a thumb on the phone's stick or buttons)
     document.body.classList.add('active'); document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(rest, q.has('idle') ? num('idle') * 1000 : !$('panel').hidden ? 25000 : !share.hidden ? 12000 : coarse ? 5000 : 3200); }
   // on a touch screen a tap on the picture shows the controls and a second tap puts them away
   let tapWasActive = false;
