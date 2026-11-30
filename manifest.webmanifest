@@ -1,6 +1,6 @@
 {
-  "name": "Portals",
-  "short_name": "Portals",
+  "name": "Star Cat",
+  "short_name": "Star Cat",
   "description": "An endless flight through procedurally generated worlds, each one reached through a portal in the last.",
   "start_url": "./",
   "scope": "./",

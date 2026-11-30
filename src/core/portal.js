@@ -498,8 +498,17 @@ export class Portal {
   // metres of route and never appears in one frame)
   setGrow(k) {
     if (k === this._grow || !this._frame) return;
-    this._grow = k; this.group.matrix.copy(this._frame).scale(new THREE.Vector3(k, k, k)); this.group.matrixWorldNeedsUpdate = true; this.group.updateMatrixWorld(true);
+    this._grow = k; this._size();
   }
+  // (a local addition, with core/pilot.js) THE OPENING AT s TIMES ITS SIZE, for a viewer who flies a jet through it:
+  // the jet is sized to the world's pace, and in a world flown at a hundred metres a second it is wider than the
+  // opening the world was given. boundR follows, so everything that asks how wide the opening is hears the truth.
+  setGate(s) {
+    if (s === (this._gate || 1) || !this._frame) return;
+    if (!this._r0) this._r0 = this.boundR;
+    this._gate = s; this.boundR = this._r0 * s; this._size();
+  }
+  _size() { const k = this._grow * (this._gate || 1); this.group.matrix.copy(this._frame).scale(new THREE.Vector3(k, k, k)); this.group.matrixWorldNeedsUpdate = true; this.group.updateMatrixWorld(true); }
   setTime(t) { this.viewMat.uniforms.uTime.value = t; }
   setReveal(r) { this.viewMat.uniforms.uReveal.value = r; }
   setTexture(tex) { this.viewMat.uniforms.tNext.value = tex; }

@@ -73,7 +73,9 @@ export class Engine {
     this.settings = { speed: 1, strangeness: 0.5, paused: false, ride: 'auto', companion: 'auto', style: 'auto', styleStrength: 1, kinds: null, calmOnly: false, hour: 'any', order: 'new', camera: opts.camera === 'steady' ? 'steady' : 'sweeping' };
     this.calm = this.settings.camera === 'steady' ? 1 : 0;   // eases toward the setting, so a change mid-flight is a glide and not a jolt
     this.events = { world: () => {}, status: () => {}, quality: () => {} };
-    const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
+    // (antialias: the published site has it off, since every world is smoothed in its own buffer; this copy has it on for
+    // the pilot's jet, the one thing drawn straight to the screen: core/pilot.js, draw())
+    const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' });
     installSafeMath(renderer, opts.safeMath);
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -175,7 +177,8 @@ export class Engine {
   // kit: a list of dear steps the kit left for this build (the sky's bake, see makeSky): one of them runs straight
   // after each real hand-back, at the start of a fresh slice, so none of them rides on the back of the world's own work.
   _yield(kit) {
-    const A = this.cur, ms = A && A.def.antechamber ? this._anteMs() : Math.min(6, this._budget());
+    // (a jet held at the portal for want of the next world: the build takes most of each frame, since nothing is being flown)
+    const A = this.cur, ms = A && A.def.antechamber ? this._anteMs() : this.pilot && this.pilot.on && this.pilot.waiting ? 24 : Math.min(6, this._budget());
     if (performance.now() - this._slice < ms) return Promise.resolve();
     const p = new Promise((r) => this._waiters.push(r));
     // (a step may answer false: its shader is still being compiled by the browser; it stays first in the list)
@@ -319,7 +322,10 @@ export class Engine {
     // draws it smoothly the load goes in pieces (_anteMs); where frames come slower than ten a second there is no
     // smoothness to keep, and the load's graphics work is done at once.
     if (A.def.antechamber) return this._gap > 100 ? 1e9 : this._anteMs();
-    const remaining = A.path.length - A.dist, secs = (remaining - 45) / Math.max(1, this.speed);
+    // (a viewer flying a jet is as far from needing the next world as the jet is from the exit at the jet's speed, not
+    // the route's: the jet flies half as fast again as the route at the least, and many times that at its fastest)
+    const P = this.pilot && this.pilot.on ? this.pilot : null;
+    const remaining = P ? Math.min(A.path.length - A.dist, P.toExit) : A.path.length - A.dist, secs = (remaining - 45) / Math.max(1, P ? Math.max(this.speed, P.speed) : this.speed);
     if (secs < 1.5) return 1e9;
     return remaining < A.revealDist * 1.2 || secs < 6 ? 10 : 4;
   }
@@ -806,8 +812,12 @@ export class Engine {
     if (!this.opts.hold) {   // hold: freeze-mode harness renders on demand only
       // the antechamber's frames are left out of the stall recorder as paused ones are: they cost almost nothing, and the 'usual frame' they would set would make world 1's ordinary frames look like stalls
       if (this.cur) this.perf.frame(now, gap, { id: this.cur.def.id, u: this.stats.u || 0, paused: this.settings.paused || !!this.opts.freeze || !!this.cur.def.antechamber });
-      this.frame(raw);
-    }
+      // (a frame that throws still lets go of whatever waits on frames, below: a world being built waits on them, and
+      // one bad frame after another used to mean the world behind the portal never came. A local addition.)
+      try { this.frame(raw); } finally { this._release(); }
+    } else this._release();
+  }
+  _release() {
     const ws = this._waiters; this._waiters = [];
     for (const r of ws) setTimeout(() => { this._slice = performance.now(); r(); }, 0);
   }
@@ -843,22 +853,46 @@ export class Engine {
         // portal is not reached before they have met. It only binds where the next world was ready late, close to the portal.
         if (this.blend < 0.98) target = Math.min(target, Math.max(remaining, 0.5) * 0.72 / (1 - this.blend));
       }
-      this.speed += (target - this.speed) * (1 - Math.exp(-dt * (this.arrived < ARRIVE_SPEED && target > this.speed ? 0.45 + 0.95 * smoothstep(0, ARRIVE_SPEED, this.arrived) : 1.4)));
-      A.dist += this.speed * dt;
-      if (B && A.dist >= L - 0.45) { this._swap(); return this.frame(raw, dt); }
-      if (!B && A.dist > L - 1) A.dist = L - 1;
+      // THE VIEWER FLIES (core/pilot.js, a local addition): the route's distance follows where they are and is not
+      // advanced here; the world's own clocks run at the Pace setting (ctx.flight.rate); flying through the opening
+      // of the exit is the crossing. The step is the frame's own time, so a paused world can still be flown around.
+      const P = this.pilot && this.pilot.on ? this.pilot : null;
+      if (P) {
+        this.speed = (L / A.duration) * this.settings.speed * (A.pace ? A.pace(clamp(A.dist / L, 0, 1)) : 1);
+        let through = false;
+        try { through = P.fly(A, B, Math.min(raw, 0.05)); }
+        catch (err) {   // the jet's own flight broke: reported, and the route flies itself again (a picture that stands still helps nobody)
+          if (this.crash) this.crash.report('an error in the jet\'s flight (the controls were handed back)', err); else console.error('pilot', err);
+          try { P.leave(); } catch (e2) { P.on = false; }
+        }
+        if (through) { this._swap(); P.crossed(); return this.frame(raw, dt); }
+      } else {
+        this.speed += (target - this.speed) * (1 - Math.exp(-dt * (this.arrived < ARRIVE_SPEED && target > this.speed ? 0.45 + 0.95 * smoothstep(0, ARRIVE_SPEED, this.arrived) : 1.4)));
+        A.dist += this.speed * dt;
+        if (B && A.dist >= L - 0.45) { this._swap(); return this.frame(raw, dt); }
+        if (!B && A.dist > L - 1) A.dist = L - 1;
+      }
     }
 
-    const cam = this.camera, u = clamp(A.dist / L, 0, 1), remaining = L - A.dist;
+    const pilot = !frozen && this.pilot && this.pilot.on ? this.pilot : null;
+    // (a viewer flying themselves can reach the exit by a way the route does not take: the opening answers to whichever is nearer)
+    const cam = this.camera, u = clamp(A.dist / L, 0, 1), remaining = pilot ? Math.max(0.5, Math.min(L - A.dist, pilot.toExit)) : L - A.dist;
     const calmTo = this.settings.camera === 'steady' || this.settings.calmOnly ? 1 : 0;   // a calm journey always flies with the steady camera
     this.calm = frozen ? calmTo : this.calm + clamp(calmTo - this.calm, -raw * 0.7, raw * 0.7);
-    this._pose(A, A.dist, cam.position, _q);
-    if (!this.camInit || frozen) { this.camQuat.copy(_q); this.camInit = true; }
-    else { this.arrived += dt; this._turn(this.camQuat, _q, dt); }
+    if (pilot) { cam.position.copy(pilot.pos); this.camQuat.copy(pilot.quat); this.camInit = true; this.arrived += dt; }
+    else {
+      this._pose(A, A.dist, cam.position, _q);
+      if (!this.camInit || frozen) { this.camQuat.copy(_q); this.camInit = true; }
+      else { this.arrived += dt; this._turn(this.camQuat, _q, dt); }
+      if (this.pilot && this.pilot.back && !frozen) this.pilot.ease(cam.position, raw);   // the glide back to the route after the controls are handed back
+    }
     cam.quaternion.copy(this.camQuat);
 
     // a feed world shows the next world itself, so its opening is open as soon as there is a next world
-    const revealT = B ? (A.feed ? 1 : 1 - smoothstep(A.revealDist * 0.6, A.revealDist, remaining)) : 0;
+    // (flown by jet the opening opens at least six seconds of the jet's flight out: at the jet's speed the world's own
+    // distance can be a second or two, and an opening that shows nothing until then reads as one that never loaded)
+    const revealDist = pilot ? Math.max(A.revealDist, Math.min(L * 0.8, pilot.speed * 6)) : A.revealDist;
+    const revealT = B ? (A.feed ? 1 : 1 - smoothstep(revealDist * 0.6, revealDist, remaining)) : 0;
     // the world's own grade, exposure and field of view give way to the next world's over this many metres (portal.blendDistance)
     // where either world's post is flat (no tone curve), a long blend mixes a tone curve in or out and shows as wrong colours
     // for the last fifth of the flight (dark inks go black): such a pair blends over the last 25 m unless the world says otherwise
@@ -887,6 +921,7 @@ export class Engine {
       A.portal.setGain(lim(g * B.post.tint.r / Math.max(0.05, n.tint.r)), lim(g * B.post.tint.g / Math.max(0.05, n.tint.g)), lim(g * B.post.tint.b / Math.max(0.05, n.tint.b)));
     }
     cam.fov = fovFor(this.postNow.fov, cam.aspect); cam.far = A.cam.far;
+    if (pilot && pilot.fov && pilot.fov !== 1) cam.fov = Math.min(125, cam.fov * pilot.fov);   // (pilot.js: the lens widens with the afterburner and closes with the brake)
     // THE LENS'S NEAR PLANE NEVER REACHES THE OPENING. The worlds cross 0.45 m before the line's end; a world whose near distance
     // is longer than the lens then stands from the opening had the opening cut away before the crossing (all at once where the
     // lens looks square at it, from one side where it looks aslant) and the old world drawn again behind it for a frame or two
@@ -925,10 +960,15 @@ export class Engine {
     if (!(stand && A._ran)) { A._ran = true; try { A.world.update?.(dt, A.time, cam, u); } catch (e) { if (!A._err) { A._err = 1; console.error(e); this.events.status({ error: A.def.id + ' update: ' + e.message }); } } }
     if (A.feed) A.portal.group.visible = remaining < 3 || A.world.portal.show !== false;   // the last metres are the crossing's
     else if (A.drawWithin != null) { A.portal.group.visible = remaining <= A.drawWithin; if (A.drawIn) A.portal.setGrow(0.04 + 0.96 * smoothstep(0, A.drawIn, A.drawWithin - remaining)); }
+    if (pilot && pilot.free) A.portal.group.visible = false;   // free flight (?fly=): there is nothing behind the exit, so it is not drawn
+    if (this.pilot && A.portal.setGate) { const g = pilot ? pilot.gate(A) : 1, now = A.portal._gate || 1; if (g !== now) A.portal.setGate(Math.abs(g - now) < 0.01 ? g : now + (g - now) * (1 - Math.exp(-Math.min(raw, 0.05) * 3))); }   // (pilot.js, gate())
     A.portal.setTime(this.time); A.portal.setReveal(this.reveal); A.portal.setNear?.(1 - smoothstep(4, 30, remaining));
     this.extras.update(dt, A, B, cam, u, remaining, this.speed, stand);
+    if (pilot && this.extras.ride) this.extras.ride.inst.object.visible = false;   // the viewer's jet is the ride while they fly
     this.style.update(dt, A, u, frozen);
 
+    // (pilot.js, idle: while the route flies itself the jet's shaders and the game's looks are made ready, so that taking the jet is not a stall)
+    if (this.pilot && !pilot && !frozen && this.pilot.idle) { try { this.pilot.idle(A, B); } catch (err) { /* the jet is then made ready when it is taken */ } }
     this.renderer.info.reset();
     // Every shader program should exist before the frame that needs it (see _prepare). Programs the loader made
     // since the last frame are expected; any that appear while this frame is drawn were compiled in view, which is
@@ -960,6 +1000,7 @@ export class Engine {
       ride: this.extras.ride?.def.id, companion: this.extras.comp?.def.id, style: this.style.activeId,
       buildMs: Math.round(A.buildMs), jsMs: Math.round(A.jsMs), geometries: info.memory.geometries, textures: info.memory.textures, programs: info.programs?.length,
       pr: Math.round(this.pr * 100) / 100, quality: this.tier, fps: Math.round(this.fps), size: Math.floor(this.w * this.pr) + 'x' + Math.floor(this.h * this.pr), aa: this.samples, next: B?.def.id, lens: Math.round((this.lensNow ?? 1) * 100) / 100, view: A.view.used ? +A.view._live : undefined };
+    if (pilot) { try { pilot.draw(this.renderer, cam); } catch (e) { if (!this._pilotErr) { this._pilotErr = 1; console.error('pilot', e); } } }   // the viewer's jet and its lasers, over the finished picture
 
     if (this._trash.length) this._clear();
     if (this.adaptive && dt > 0 && !this.boost && !A.def.antechamber) this._adapt(raw);   // frames while hurrying to the portal say nothing about the usual load, nor do the antechamber's (near free to draw, with world 1 being built between them)

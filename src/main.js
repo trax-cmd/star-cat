@@ -1,4 +1,7 @@
 import { Engine } from './core/engine.js';
+import { setupStarCat } from './ui/starcat-ui.js';
+import { Pilot } from './core/pilot.js';
+import { CrashLog } from './core/crash.js';
 import * as REGISTRY from './worlds/index.js';
 const WORLDS = REGISTRY.WORLDS, SUITES = REGISTRY.SUITES || [];   // a tree whose own registry has no list of journeys still loads
 import { RIDES, COMPANIONS, STYLES } from './extras.js';
@@ -19,7 +22,11 @@ function entryFor(id) {
 }
 
 async function boot() {
-  const only = q.get('world'), nextId = q.get('next');
+  // FREE FLIGHT (a local addition, core/pilot.js): ?fly=<world id> opens that one world as a place to fly about in.
+  // The jet is the viewer's from the start; there are no targets, no enemies, no damage and no portal to go through.
+  // (?battle=<world id>: free flight with a fight in it, core/arena.js: waves of enemies that come to the jet wherever it is)
+  const battle = q.get('battle'), fly = q.get('fly') || battle;
+  const only = q.get('world') || fly, nextId = fly ? null : q.get('next');
   const freeze = q.has('freeze');
   const defs = only ? [entryFor(only)].concat(nextId ? [entryFor(nextId)] : []) : WORLDS;
   if (!defs.length) { $('veil-sub').textContent = 'no worlds could be loaded'; window.__shotError = 'no worlds'; return; }
@@ -64,6 +71,11 @@ async function boot() {
     camera: plain ? (q.get('camera') || 'sweeping') : (q.get('camera') === 'steady' || saved.camera === 'steady' || ((!saved.camera || !saved.cameraSet) && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'steady' : 'sweeping'),
   });
   window.__engine = engine;
+  // crash reports (a local addition, core/crash.js): what the page was doing when it broke, froze or got stuck. ONLY
+  // WHERE THE PAGE IS SERVED FROM THIS COMPUTER (tools/serve.mjs takes the reports and keeps the file). On a public
+  // address there is nothing to take them: nothing is collected about a visitor, nothing is sent, and no visitor is
+  // told that a report was saved. Everything that speaks to the reporter asks first whether there is one.
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) engine.crash = new CrashLog(engine);
   if (q.get('guard') === '0') engine.post.guard.enabled = false;   // test aid: shows what an invalid pixel does without the clean-up pass
   if (q.has('strange')) engine.settings.strangeness = num('strange', 0.5);
   // the pace: asked for in the link, else the one chosen on an earlier visit (kept inside the slider's own range). A link's
@@ -72,7 +84,7 @@ async function boot() {
   if (q.has('speed')) { const sp = num('speed', 1), test = plain || q.has('maxdt'); engine.settings.speed = Number.isFinite(sp) ? Math.min(test ? 40 : 2.5, Math.max(test ? 0.05 : 0.4, sp)) : 1; } else if (!plain && typeof saved.speed === 'number' && saved.speed >= 0.4 && saved.speed <= 1) engine.settings.speed = saved.speed;   // a slower pace is kept; a fast try does not open the next visit in a rush
   // remembered choices, then anything the link asks for; test pages get no extras unless asked
   for (const k of ['ride', 'companion', 'style', 'hour']) {
-    if (plain) engine.settings[k] = k === 'hour' ? 'any' : 'off'; else if (typeof saved[k] === 'string') engine.settings[k] = saved[k];
+    if (plain) engine.settings[k] = k === 'hour' ? (['dawn', 'day', 'golden', 'night'].includes(q.get('hour')) ? q.get('hour') : 'any') : 'off';   // (a local addition: a test page may name its hour, ?hour=night) else if (typeof saved[k] === 'string') engine.settings[k] = saved[k];
     if (q.has(k)) engine.settings[k] = q.get(k);
   }
   if (!plain && Array.isArray(saved.kinds) && saved.kinds.length) engine.settings.kinds = new Set(saved.kinds);
@@ -380,6 +392,25 @@ async function boot() {
   const atlas = setupAtlas({ worlds: WORLDS, suites: SUITES, engine, setPaused, optionsButton: $('b-more'), onReport: () => report(), seen, hearts, onHeart: (id) => heart(id, false), onAbout: aboutOn ? about : null });
   $('b-worlds').onclick = () => atlas.toggle();   // the gallery button on the bar
   $('b-next').onclick = () => engine.skip();
+  // TAKE THE CONTROLS (a local addition, core/pilot.js): T or the button on the bar hands the flight to the viewer and back
+  const pilot = engine.pilot = new Pilot(engine, $('view'), (msg, ms) => toast(msg, ms));
+  const bPilot = $('b-pilot');
+  pilot.onChange = (on) => { bPilot.classList.toggle('on', on); bPilot.setAttribute('aria-pressed', String(on)); document.body.classList.toggle('piloting', on); };
+  bPilot.onclick = () => { pilot.toggle(); bPilot.blur(); };
+  // STAR CAT (core/starcat.js, ui/starcat-ui.js): the game opens on a title page over the title scene, and a run that
+  // ends brings up the board. The test addresses (one world, free flight, the air battle) and ?title=0 open as before.
+  const lockMouse = () => { try { const p = $('view').requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* a click on the picture does it */ } };
+  const starcat = setupStarCat({
+    onStart: () => { lockMouse(); if (!pilot.stageGo()) { if (!pilot.on) pilot.enter(); } },
+    onAgain: () => { lockMouse(); if (!pilot.on) pilot.enter(); },
+  });
+  pilot.onDown = (info) => starcat.over(info);
+  if (ante && !fly && !only && q.get('title') !== '0' && q.get('hud') !== '0') { pilot.stageBegin(); starcat.title(); }
+  if (fly) {   // free flight: the jet is taken as soon as the world is on screen (T still hands it back and takes it again)
+    pilot.free = true; document.body.classList.add(battle ? 'battle' : 'freefly');
+    if (battle) { pilot.battle = true; pilot.targets.arena = true; }
+    const taken = setInterval(() => { const A = engine.cur; if (A && !A.def.antechamber && !pilot.on) pilot.enter(); if (pilot.on) clearInterval(taken); }, 200);
+  }
   const photo = () => {
     engine.frame(0);
     // the caption: the frame is copied to a 2D canvas now, in the task that drew it, and a quiet strip with the world's
@@ -419,7 +450,10 @@ async function boot() {
   // the controls show on any movement and fade when left alone (they wait longer while the options are open)
   let idle = 0;
   const rest = () => { clearTimeout(idle); document.body.classList.remove('active'); document.body.classList.add('idle'); shareMenu(false); };
-  function wake() { document.body.classList.add('active'); document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(rest, q.has('idle') ? num('idle') * 1000 : !$('panel').hidden ? 25000 : !share.hidden ? 12000 : coarse ? 5000 : 3200); }
+  function wake(ev) {
+    // while the viewer flies, looking around and holding a flight key do not bring the bar up: a plain mouse move still does
+    if (ev && pilot.on && ((ev.type === 'mousemove' && pilot.looking()) || (ev.type === 'keydown' && pilot.owns(ev)) || (ev.type === 'pointerdown' && ev.target === $('view')))) return;
+    document.body.classList.add('active'); document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(rest, q.has('idle') ? num('idle') * 1000 : !$('panel').hidden ? 25000 : !share.hidden ? 12000 : coarse ? 5000 : 3200); }
   // on a touch screen a tap on the picture shows the controls and a second tap puts them away
   let tapWasActive = false;
   $('view').addEventListener('pointerdown', (e) => { tapWasActive = e.pointerType !== 'mouse' && document.body.classList.contains('active'); shareMenu(false); });   // a press on the picture puts the share menu away
@@ -428,6 +462,8 @@ async function boot() {
   if (engine.mobile && window.innerHeight > window.innerWidth * 1.15) setTimeout(() => { if (window.innerHeight > window.innerWidth * 1.15 && !engine.gentle) toast('Turn your phone sideways for a wider view', 5200); }, 6000);
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;   // the browser's own shortcuts (reload, copy) are not ours
+    if (starcat.key(e)) return;   // the title page and the board have their own keys
+    if (pilot.stage) { if (e.code === 'Space' || e.code === 'KeyT' || e.code.startsWith('Arrow')) e.preventDefault(); return; }   // (nothing is pressed into the take-off)
     if (atlas.isOpen()) { if (e.key === 'Escape' || e.key === 'i' || e.key === 'I') atlas.close(); return; }
     // a key pressed in a menu, a box or a text field is that control's own: space ticks the box, a letter finds an entry in
     // the menu. A slider keeps only its arrows, so that space still pauses after the pace has been dragged.
@@ -435,7 +471,9 @@ async function boot() {
     if (e.key === 'Escape') { if (!share.hidden) shareMenu(false); else if (!$('panel').hidden) more(); if (t && t.blur && t !== document.body) t.blur(); return; }
     if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && !slider) || (slider && e.code.startsWith('Arrow'))) return;
     if (tag === 'BUTTON' && t.closest('#panel, #share') && (e.code === 'Space' || e.key === 'Enter')) return;   // space presses the focused button of the options, it does not pause as well
-    if (e.key === 'i' || e.key === 'I') atlas.open();
+    if (pilot.key(e)) return;   // while the viewer flies, W A S D, Q, E, Shift and the arrows are the flight's
+    if (e.code === 'KeyT') pilot.toggle();
+    else if (e.key === 'i' || e.key === 'I') atlas.open();
     else if (e.key === 'h' || e.key === 'H') heart();
     else if (e.code === 'Space') { e.preventDefault(); setPaused(!engine.settings.paused); }
     else if (e.key === 'f' || e.key === 'F') full();
