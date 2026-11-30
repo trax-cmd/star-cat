@@ -103,21 +103,21 @@ export function pose(cat, t, o = {}) {
 // ---------- the board: the best runs flown in this browser ----------
 // Kept in this browser's own storage and nowhere else: nothing is sent anywhere. A name is letters, digits, spaces and
 // a few marks, twelve at the most, and is only ever shown as text.
-const SCORES = 'starcat.scores', NAME = 'starcat.name', KEEP = 10;
+const SCORES = 'starcat.scores', BATTLE = 'starcat.battle', NAME = 'starcat.name', KEEP = 10;   // (two boards: the journey's, by worlds reached, and the Battle for New York's, by wave)
 export const cleanName = (s) => String(s == null ? '' : s).replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12).toUpperCase();
-export function scores() {
+export function scores(battle) {
   try {
-    const a = JSON.parse(localStorage.getItem(SCORES) || '[]');
+    const a = JSON.parse(localStorage.getItem(battle ? BATTLE : SCORES) || '[]');
     if (!Array.isArray(a)) return [];
     return a.filter((r) => r && Number.isFinite(r.score) && Number.isFinite(r.worlds)).map((r) => ({ name: cleanName(r.name) || 'PILOT', score: Math.max(0, Math.floor(r.score)), worlds: Math.max(1, Math.floor(r.worlds)), at: Number(r.at) || 0 }))
       .sort((p, q) => q.score - p.score || q.worlds - p.worlds).slice(0, KEEP);
   } catch (err) { return []; }
 }
 // puts a run on the board; returns the board and the run's place on it (0 first), or -1 if it did not make it
-export function addScore(name, score, worlds) {
+export function addScore(name, score, worlds, battle) {
   const row = { name: cleanName(name) || 'PILOT', score: Math.max(0, Math.floor(score) || 0), worlds: Math.max(1, Math.floor(worlds) || 1), at: Date.now() };
-  const all = scores().concat(row).sort((p, q) => q.score - p.score || q.worlds - p.worlds || p.at - q.at).slice(0, KEEP);
-  try { localStorage.setItem(SCORES, JSON.stringify(all)); localStorage.setItem(NAME, row.name); } catch (err) { /* not kept on this machine */ }
+  const all = scores(battle).concat(row).sort((p, q) => q.score - p.score || q.worlds - p.worlds || p.at - q.at).slice(0, KEEP);
+  try { localStorage.setItem(battle ? BATTLE : SCORES, JSON.stringify(all)); localStorage.setItem(NAME, row.name); } catch (err) { /* not kept on this machine */ }
   return { board: all, place: all.indexOf(row) };
 }
 export const lastName = () => { try { return cleanName(localStorage.getItem(NAME)); } catch (err) { return ''; } };

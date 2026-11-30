@@ -33,11 +33,11 @@ const KEYS = [
   ['Esc', 'Free the mouse'],
 ];
 
-function board(into, rows, mark) {
+function board(into, rows, mark, battle) {
   into.textContent = '';
   if (!rows.length) { into.appendChild(el('div', null, 'No runs on the board yet. Yours could be the first.')).className = 'sc-none'; return; }
   const t = el('table');
-  const head = el('tr'); for (const h of ['', 'Pilot', 'Score', 'Worlds']) head.appendChild(el('th', null, h)); t.appendChild(head);
+  const head = el('tr'); for (const h of ['', 'Pilot', 'Score', battle ? 'Wave' : 'Worlds']) head.appendChild(el('th', null, h)); t.appendChild(head);
   rows.forEach((r, i) => {
     const tr = el('tr'); if (i === mark) tr.className = 'sc-you';
     tr.appendChild(el('td', null, String(i + 1))); tr.appendChild(el('td', null, r.name)); tr.appendChild(el('td', null, num(r.score))); tr.appendChild(el('td', null, String(r.worlds)));
@@ -47,13 +47,19 @@ function board(into, rows, mark) {
 }
 
 // onStart: the visitor asks to fly. onAgain: another run, from where the journey is. Returns what main.js calls.
-export function setupStarCat({ onStart, onAgain }) {
+// battle: this page is the Battle for New York itself (it has no title page; its runs go on their own board)
+export function setupStarCat({ onStart, onAgain, battle }) {
   // ---------- the title page ----------
   const title = el('div', 'sc-title'); title.hidden = true;
   const logo = el('div', 'sc-logo'); logo.appendChild(el('span', null, 'Star')); logo.appendChild(el('span', 'sc-logo-b', 'Cat'));
   const left = el('div', 'sc-left'); left.appendChild(logo); left.appendChild(el('div', 'sc-tag', GAME.tag));
   const start = el('button', 'sc-start', 'Start'); start.type = 'button';
-  const foot = el('div', 'sc-foot'); foot.appendChild(start); foot.appendChild(el('div', 'sc-hint', 'Press Enter, or click'));
+  // the second way in, smaller and off to the side: the air battle over New York (its own page: main.js, ?battle=)
+  const fight = el('button', 'sc-battle', 'The Battle for New York'); fight.type = 'button';
+  const toBattle = () => { location.href = location.pathname + '?battle=manhattan-at-dusk'; };
+  fight.onclick = toBattle;
+  const row0 = el('div', 'sc-row'); row0.appendChild(start); row0.appendChild(fight);
+  const foot = el('div', 'sc-foot'); foot.appendChild(row0); foot.appendChild(el('div', 'sc-hint', 'Enter to start  ' + String.fromCharCode(183) + '  B for the battle'));
   const right = el('div', 'sc-right');
   const how = el('div', null); how.className = 'sc-card'; how.appendChild(el('h3', null, 'How to play'));
   const ul = el('ul'); for (const h of HOW) ul.appendChild(el('li', null, h)); how.appendChild(ul);
@@ -89,9 +95,9 @@ export function setupStarCat({ onStart, onAgain }) {
   start.onclick = go;
   const keep = () => {
     if (!run || saved) return;
-    saved = true; const r = addScore(input.value, run.score, run.worlds);
+    saved = true; const r = addScore(input.value, run.score, run.worlds, run.battle);
     form.hidden = true; note.textContent = r.place < 0 ? 'Not on the board this time. The tenth place is the one to beat.' : r.place === 0 ? 'The best run on the board.' : 'Place ' + (r.place + 1) + ' on the board.';
-    board(overRows, r.board, r.place); again.focus();
+    board(overRows, r.board, r.place, run.battle); again.focus();
   };
   form.onsubmit = (ev) => { ev.preventDefault(); keep(); };
   input.oninput = () => { const c = cleanName(input.value); if (c !== input.value.toUpperCase().slice(0, 12)) input.value = c; };
@@ -104,15 +110,15 @@ export function setupStarCat({ onStart, onAgain }) {
     title() { board(bestRows, scores().slice(0, 5), -1); title.hidden = false; document.body.classList.add('sc-titled'); start.focus(); },
     // a run has ended. info: { score, worlds }
     over(info) {
-      run = { score: Math.max(0, Math.floor(info && info.score) || 0), worlds: Math.max(1, Math.floor(info && info.worlds) || 1) }; saved = false;
-      tally.textContent = num(run.score) + ' points  ·  ' + run.worlds + (run.worlds === 1 ? ' world' : ' worlds');
-      form.hidden = false; input.value = lastName(); note.textContent = ''; board(overRows, scores(), -1);
+      run = { score: Math.max(0, Math.floor(info && info.score) || 0), worlds: Math.max(1, Math.floor(info && info.worlds) || 1), battle: !!(battle || (info && info.battle)) }; saved = false;
+      tally.textContent = num(run.score) + ' points  ·  ' + (run.battle ? 'wave ' + run.worlds : run.worlds + (run.worlds === 1 ? ' world' : ' worlds'));
+      form.hidden = false; input.value = lastName(); note.textContent = ''; board(overRows, scores(run.battle), -1, run.battle);
       over.hidden = false; document.body.classList.add('sc-ended'); input.focus(); input.select();
     },
     get open() { return !title.hidden || !over.hidden; },
     // a key pressed while one of the pages is up: true if it is the page's (and none of the game's or the site's)
     key(ev) {
-      if (!title.hidden) { if (ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Space') { ev.preventDefault(); go(); } return ev.code !== 'KeyF'; }   // (F, the full screen, is still the site's)
+      if (!title.hidden) { if (ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Space') { ev.preventDefault(); go(); } else if (ev.code === 'KeyB') { ev.preventDefault(); toBattle(); } return ev.code !== 'KeyF'; }   // (F, the full screen, is still the site's)
       if (!over.hidden) {
         if (ev.target === input) return true;   // typing a name (Enter is the form's own)
         if (ev.code === 'Enter' || ev.code === 'NumpadEnter') { ev.preventDefault(); if (!saved) keep(); else fly(); }

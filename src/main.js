@@ -17,6 +17,8 @@ const $ = (id) => document.getElementById(id);
 function entryFor(id) {
   const known = WORLDS.find((w) => w.id === id);
   if (known) return known;
+  // STAR CAT's own world, the stage of the Battle for New York: named here in full, so that the build finds and ships it
+  if (id === 'manhattan-at-dusk') return { id, name: 'Manhattan at Dusk', category: 'city', weirdness: 0.05, load: () => import('./worlds/manhattan-at-dusk.js') };
   const url = './worlds/' + id + '.js'; // development only: unlisted test and demo worlds
   return { id, name: id, category: 'test', weirdness: 0, load: () => import(url) };
 }
@@ -26,6 +28,7 @@ async function boot() {
   // The jet is the viewer's from the start; there are no targets, no enemies, no damage and no portal to go through.
   // (?battle=<world id>: free flight with a fight in it, core/arena.js: waves of enemies that come to the jet wherever it is)
   const battle = q.get('battle'), fly = q.get('fly') || battle;
+  if (battle) $('veil-sub').textContent = 'the Battle for New York';
   const only = q.get('world') || fly, nextId = fly ? null : q.get('next');
   const freeze = q.has('freeze');
   const defs = only ? [entryFor(only)].concat(nextId ? [entryFor(nextId)] : []) : WORLDS;
@@ -403,6 +406,7 @@ async function boot() {
   const starcat = setupStarCat({
     onStart: () => { lockMouse(); if (!pilot.stageGo()) { if (!pilot.on) pilot.enter(); } },
     onAgain: () => { lockMouse(); if (!pilot.on) pilot.enter(); },
+    battle: !!battle,
   });
   pilot.onDown = (info) => starcat.over(info);
   if (ante && !fly && !only && q.get('title') !== '0' && q.get('hud') !== '0') { pilot.stageBegin(); starcat.title(); }

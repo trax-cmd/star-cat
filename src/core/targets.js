@@ -111,6 +111,7 @@ export const KINDS = {
   heavy: { pts: 1200, r: 2.6, body: 0x2a55d8, hp: 14, dmg: 14, foe: true, mover: true },
   crate: { pts: 200, r: 1.5, body: 0x35e06a, hp: 2, mover: true },   // a health crate: not an enemy, and not one of the world's targets
   boat: { pts: 600, r: 2.3, body: 0x15b8a6, ring: 0xffd23a, hp: 9, dmg: 16, foe: true },
+  cap: { pts: 6000, r: 7.5, body: 0x4a5670, hp: 90, dmg: 12, foe: true, mover: true },   // a capital ship: a wave's objective in the arena (arena.js)
 };
 const MINE = { pts: 100, r: 1.25, dmg: 14, body: 0xff7a3a };     // what a bomber lays
 const HEALTH = { r: 1.35, heal: 25 };                           // what a health crate lets go of: its size, and what it gives back
@@ -118,7 +119,7 @@ const FAR_KEY = 'portals.jet.far';                               // the furthest
 const SEEKER = { pts: 75, r: 0.85, dmg: 16, body: 0xffd23a };    // what a missile boat launches
 const SHOTS = 64;       // the enemies' shots in flight at once, at most
 const HULL = 1.25;      // how near a shot must pass the jet's middle to land, in units
-const _z = new THREE.Vector3(0, 0, 1), _sr = new THREE.Vector3(), _su = new THREE.Vector3();
+const _z = new THREE.Vector3(0, 0, 1), _sr = new THREE.Vector3(), _su = new THREE.Vector3(), _hp = new THREE.Vector3();
 
 // The four ways a wing of fighters arrives. near: how close (in units of route) the jet comes to the wing's slot
 // before it starts. say: what the page calls out. The flight itself is in _launch and _fly.
@@ -239,6 +240,10 @@ export class Targets {
       pod: new THREE.BoxGeometry(0.7, 0.62, 1.8), podMat: paint(0x1b2f7a), fin: new THREE.BoxGeometry(0.16, 1.1, 0.9), bay: new THREE.BoxGeometry(0.9, 0.14, 1.5), bayMat: paint(0xffa23a, { shade: 0, glow: 1.3, fogMax: 0.5 }), ghost: ghostOf(0x7f9bff, 0.36) };
     this.foe.boat = { deck: new THREE.CylinderGeometry(1.25, 1.0, 0.46, 6), deckMat: paint(KINDS.boat.body, { glow: 0.15 }), rack: new THREE.BoxGeometry(0.5, 0.5, 1.7), rackMat: paint(0xe9eef2, { glow: 0.1 }), tip: new THREE.BoxGeometry(0.36, 0.36, 0.2),
       ring: paint(KINDS.boat.ring, { shade: 0, glow: 0.8, fogMax: 0.5 }), ghost: ghostOf(0x3fe0cf, 0.36) };
+    // a capital ship (arena.js): a long tapering hull, a bridge, stub wings, three engines, a lit bay under it, lines of lit ports
+    this.foe.cap = { hull: new THREE.CylinderGeometry(0.55, 1.5, 9, 6).rotateX(Math.PI / 2).scale(1, 0.5, 1), hullMat: paint(0x3d4656, { glow: 0.1 }), tower: new THREE.BoxGeometry(0.9, 0.8, 1.5), wing: new THREE.BoxGeometry(5.6, 0.2, 2.6),
+      trimMat: paint(0x9aa6ba, { glow: 0.1 }), bay: new THREE.BoxGeometry(1.3, 0.08, 3.2), ports: new THREE.BoxGeometry(0.05, 0.1, 5.2), bridge: new THREE.BoxGeometry(0.94, 0.14, 0.24), winMat: paint(0xffe2a0, { shade: 0, glow: 1.5, fogMax: 0.5 }),
+      turret: new THREE.IcosahedronGeometry(0.24, 0), ghost: ghostOf(0xb9c6ff, 0.34) };
     // the health crate: a white box with a green cross on each side, a rotor on top
     this.foe.crate = { box: new THREE.BoxGeometry(1.5, 1.5, 1.5), boxMat: paint(0xf4f6f8, { glow: 0.3 }), bar: new THREE.BoxGeometry(1.05, 0.36, 0.08), barMat: paint(0x1fd45a, { shade: 0, glow: 1.1, fogMax: 0.4 }),
       blade: new THREE.BoxGeometry(2.9, 0.07, 0.32), bladeMat: paint(0xdfe5ea, { glow: 0.2 }), mast: new THREE.BoxGeometry(0.14, 0.5, 0.14), ghost: ghostOf(0x35e06a, 0.5) };
@@ -697,6 +702,18 @@ export class Targets {
       spin = new THREE.Group();
       for (let b = 0; b < 3; b++) { const bl = new THREE.Mesh(f.blade, f.bladeMat); bl.rotation.z = b * 2.094; spin.add(bl); also(spin, f.blade, f.ghost, bl); }
       g.add(rim, new THREE.Mesh(f.body, f.bodyMat), new THREE.Mesh(f.eye, f.eyeMat), spin);
+    } else if (kind === 'cap') {
+      const f = this.foe.cap, h = this.foe.heavy, rim = new THREE.Mesh(f.hull, this.edge); rim.scale.setScalar(1.04);
+      const tower = new THREE.Mesh(f.tower, f.trimMat); tower.position.set(0, 0.72, -2.4);
+      const wing = new THREE.Mesh(f.wing, f.trimMat); wing.position.set(0, 0, -1.7);
+      const bay = new THREE.Mesh(f.bay, h.bayMat); bay.position.set(0, -0.44, 0.7);
+      const br = new THREE.Mesh(f.bridge, f.winMat); br.position.set(0, 0.86, -1.66);
+      g.add(rim, new THREE.Mesh(f.hull, f.hullMat), tower, wing, bay, br, new THREE.Mesh(this.foe.raid.eye, this.foe.raid.eyeMat));
+      g.children[g.children.length - 1].position.set(0, -0.1, 4.1); g.children[g.children.length - 1].scale.setScalar(0.75);   // (a red lamp under its nose)
+      for (const sx of [-1, 1]) { const p = new THREE.Mesh(f.ports, f.winMat); p.position.set(sx * 1.04, 0.06, -1.4); p.rotation.y = sx * -0.105; g.add(p); const p2 = new THREE.Mesh(f.ports, f.winMat); p2.position.set(sx * 2.78, 0.02, -1.7); p2.scale.set(1, 1, 0.42); g.add(p2); }
+      for (const [tx, tz] of [[0, 1.6], [0.5, -0.2], [-0.5, -0.2], [0, -3.5]]) { const t2 = new THREE.Mesh(f.turret, this.foe.post.bodyMat); t2.position.set(tx, 0.45 * (1.025 - 0.1056 * tz), tz); g.add(t2); }
+      for (const ex of [-0.8, 0, 0.8]) { const fl = new THREE.Mesh(this.foe.raid.jet, this.foe.raid.jetMat); fl.scale.setScalar(2.1); fl.position.set(ex, 0, -0.4); g.add(fl); }
+      also(g, f.hull, f.ghost); also(g, f.wing, f.ghost, wing);
     } else if (kind === 'heavy') {
       const f = this.foe.heavy, rim = new THREE.Mesh(f.hull, this.edge); rim.scale.setScalar(1.08);
       const wing = new THREE.Mesh(f.wing, f.wingMat); wing.position.set(0, 0.2, -0.3);
@@ -769,7 +786,8 @@ export class Targets {
   // at (just through a portal the jet is still growing or shrinking to it: the course is laid out by the settled one).
   update(A, dt, ship, fwd, track, u, speed, rolling, cam, post, uWorld) {
     this.attach(A); this.cam = cam || null; this.jet = ship; this.track = track;
-    this.roof = A.world && typeof A.world.roofAt === 'function' ? A.world.roofAt : null; this.unitNow = u;   // (a world that knows how high its buildings stand: they stop shots; arena.js)
+    this.roof = A.world && typeof A.world.roofAt === 'function' ? A.world.roofAt : null; this.unitNow = u;
+    this.sites = A.world && Array.isArray(A.world.sites) && A.world.sites.length ? A.world.sites : null;   // (a world that names its places: each wave's objective stands over one; arena.js)   // (a world that knows how high its buildings stand: they stop shots; arena.js)
     if (this.world !== A) { if (this.arena) this._arenaBegin(A, uWorld || u); else this._lay(A, uWorld || u, track); }
     this._look(A, cam ? cam.quaternion : null, post);
     this.time += dt;
@@ -1134,7 +1152,7 @@ export class Targets {
 
   // puts a flier where its flight has it: at its place, nose along its heading, leaning with its turn
   _pose(t, u) {
-    const big = t.kind === 'heavy', fit = t.wing.fit, size = big ? 0.45 + 0.55 * fit : 0.6 + 0.4 * fit;
+    const big = t.kind === 'heavy' || t.kind === 'cap', fit = t.wing.fit, size = big ? 0.45 + 0.55 * fit : 0.6 + 0.4 * fit;
     t.g.visible = true; t.g.position.copy(t.pos); t.g.scale.setScalar(t.k.r * u * size * (1 + (big ? 0.05 : 0.22) * t.swell + (t.flinch > 0 ? (big ? 0.08 : 0.3) : 0)));
     _g.crossVectors(t.dir, t.upv);
     t.g.up.copy(t.upv).multiplyScalar(Math.cos(t.bank)).addScaledVector(_g, Math.sin(t.bank));
@@ -1280,13 +1298,12 @@ export class Targets {
   strike(p0, p1, ship, u) {
     let hit = null, best = Infinity;
     _b.subVectors(p1, p0); const len2 = _b.lengthSq() || 1e-9;
+    const at = (t, c, reach) => { _a.subVectors(c, p0); const s = clamp(_a.dot(_b) / len2, 0, 1); _c.copy(p0).addScaledVector(_b, s); if (_c.distanceToSquared(c) < reach * reach && s < best) { best = s; hit = t; } };
     const test = (t) => {
-      _a.subVectors(t.pos, p0);
-      const s = clamp(_a.dot(_b) / len2, 0, 1);
-      _c.copy(p0).addScaledVector(_b, s);
+      // (a capital ship is far longer than it is wide: its hull is a row of spheres along its heading)
+      if (t.long) { const r = t.k.r * u; for (let i = -t.long; i <= t.long; i++) at(t, _hp.copy(t.pos).addScaledVector(t.dir, i * r * 1.25), r * 0.95 + 0.9 * u); return; }
       // generous, and more so far off, where the two cannons' bolts have crossed and spread
-      const reach = t.k.r * u + 0.9 * u + 0.012 * t.pos.distanceTo(ship);
-      if (_c.distanceToSquared(t.pos) < reach * reach && s < best) { best = s; hit = t; }
+      at(t, t.pos, t.k.r * u + 0.9 * u + 0.012 * t.pos.distanceTo(ship));
     };
     for (const t of this.list) if (t.state === 1 && t.g.visible) test(t);
     for (const m of this.mines) if (m.live) test(m);
@@ -1416,7 +1433,8 @@ export class Targets {
     this.elX.textContent = mult > 1 ? String.fromCharCode(215) + mult : '';
     const S = this.arena ? this.ar : null;
     if (S) {
-      this.elS.textContent = (S.wave ? 'wave ' + S.wave + (S.phase === 'rest' ? ' cleared' : ' ' + String.fromCharCode(183) + ' ' + S.live + (S.pending.length ? '+' : '') + ' hostile' + (S.live === 1 ? '' : 's')) : 'get ready') + (this.chain > 1 ? ' ' + String.fromCharCode(183) + ' chain ' + this.chain : '');
+      const dot = ' ' + String.fromCharCode(183) + ' ', goal = S.goals && S.goals.length && S.phase !== 'rest' ? dot + S.goalName + ' ' + S.hull + '%' + (S.km > 1 ? dot + S.km.toFixed(1) + ' km' : '') : '';
+      this.elS.textContent = (S.wave ? 'wave ' + S.wave + (S.phase === 'rest' ? ' cleared' : goal + dot + S.live + (S.pending.length ? '+' : '') + ' hostile' + (S.live === 1 ? '' : 's')) : 'get ready') + (this.chain > 1 ? dot + 'chain ' + this.chain : '');
       this.elB.textContent = 'best wave ' + S.best + ' ' + String.fromCharCode(183) + ' best ' + this.best.toLocaleString('en-US');
     } else {
     this.elS.textContent = (this.total ? this.hits + ' of ' + this.total + ' targets' : 'no targets on this stretch') + (this.chain > 1 ? ' ' + String.fromCharCode(183) + ' chain ' + this.chain : '');

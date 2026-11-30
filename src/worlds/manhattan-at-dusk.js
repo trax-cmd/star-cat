@@ -2,8 +2,9 @@
 //
 // New York at its real size: one unit is one metre. The island of Manhattan from the Battery to Inwood with its
 // street grid, about forty thousand buildings, the towers of Midtown and the Financial District, Central Park, the
-// East River bridges, the harbour with the Statue of Liberty, and Brooklyn, Queens, the Bronx and New Jersey around
-// it as fields of light out to the horizon. The sun sets straight down the cross streets.
+// East River bridges, the harbour with the Statue of Liberty, and around it Brooklyn, Queens, the Bronx, Staten
+// Island and the Jersey shore, each with the places it is known by (THE OTHER BOROUGHS, below). The sun sets
+// straight down the cross streets.
 //
 // AXES: x is east, z is south (north is -z), y is up. Fifth Avenue is x = 0. Houston Street is z = 0 and numbered
 // street n is at z = -n * 80.5. The grid is laid square to the axes (the real one is turned 29 degrees).
@@ -33,7 +34,7 @@ const MANHATTAN = [[0, 3350], [-420, 3150], [-780, 2700], [-1050, 2200], [-1250,
   [-350, -17950], [-150, -17300], [-120, -16200], [0, -15000], [180, -13800], [330, -12600], [700, -11600], [1250, -10700], [1560, -10000], [1560, -9200], [1420, -8300], [1400, -7000], [1330, -5800], [1280, -4750], [1270, -3400], [1330, -2700], [1500, -1900], [1760, -1100], [1820, -300], [1780, 500], [1650, 1100], [1250, 1600], [900, 2150], [650, 2700], [380, 3150]];
 const FAR = 60000;
 const JERSEY = [[-3300, 9000], [-3100, 6500], [-3150, 4500], [-2750, 3000], [-3000, 0], [-3150, -3500], [-3000, -9000], [-2550, -14800], [-2300, -25000], [-2300, -FAR], [-FAR, -FAR], [-FAR, 12000], [-4500, 12000]];
-const LONG_ISLAND = [[1200, 12000], [1000, 7500], [1500, 5000], [1750, 3400], [2350, 2600], [3100, 1700], [2750, 0], [2500, -2300], [2150, -4000], [2100, -7300], [2600, -9300], [5000, -10500], [FAR, -12000], [FAR, FAR], [800, FAR], [800, 14000]];
+const LONG_ISLAND = [[1200, 12000], [1000, 7500], [1500, 5000], [1750, 3400], [2350, 2600], [3100, 1700], [2750, 0], [2500, -2300], [2150, -4000], [2100, -7300], [2600, -9300], [5000, -10500], [FAR, -12000], [FAR, 17500], [9000, 17300], [6200, 17060], [3600, 16920], [2300, 16500], [1500, 15600], [800, 14000]];
 const BRONX = [[1800, -10300], [1500, -10900], [950, -11800], [560, -12700], [420, -13800], [250, -15000], [120, -16200], [100, -17300], [-300, -18250], [-1000, -18500], [-1200, -19200], [-1250, -FAR], [FAR, -FAR], [FAR, -12300], [5200, -10900], [2900, -9800]];
 const STATEN = [[-3500, 9800], [-1500, 12500], [-1500, FAR], [-FAR, FAR], [-FAR, 13000], [-6000, 11000]];
 const ROOSEVELT = [[1660, -3700], [1820, -3750], [1880, -5200], [1860, -6700], [1720, -6750], [1680, -5200]];
@@ -224,7 +225,7 @@ export default {
     // HOW HIGH THE ROOFS STAND, for whoever asks (roofAt, handed out with the world): the jet's fight keeps its enemies
     // above them and stops shots at them (core/arena.js). Two pictures: a fine one, a cell 20 m, marked only where a
     // cell's middle is inside a building, so the streets stay open; and a wide one, a cell 100 m, the highest in it.
-    const RF = { x0: -6200, z0: -19200, c: 20, w: 620, h: 1420 }, RW = { c: 100, w: 124, h: 284 };
+    const RF = { x0: -7000, z0: -19200, c: 20, w: 950, h: 1850 }, RW = { c: 100, w: 190, h: 370 };   // (out to Flushing, Coney Island and the north Bronx)
     const roofFine = new Float32Array(RF.w * RF.h), roofWide = new Float32Array(RW.w * RW.h);
     const roofMark = (x, z, w, d, top) => {
       const i0 = Math.max(0, Math.ceil((x - w / 2 - RF.x0) / RF.c - 0.5)), i1 = Math.min(RF.w - 1, Math.floor((x + w / 2 - RF.x0) / RF.c - 0.5)), j0 = Math.max(0, Math.ceil((z - d / 2 - RF.z0) / RF.c - 0.5)), j1 = Math.min(RF.h - 1, Math.floor((z + d / 2 - RF.z0) / RF.c - 0.5));
@@ -366,22 +367,114 @@ export default {
     const manhattanCount = B.n;
 
     // ---------- across the water: low streets near the shore, and three clusters of towers ----------
-    const far = (poly, x0, x1, z0, z1, step) => {
-      const hubs = [[-3080, 2350, 650, 210], [3350, 3350, 600, 170], [2650, -4350, 480, 200], [2980, -350, 380, 110]];   // Jersey City, downtown Brooklyn, Long Island City, Williamsburg
+    // where the far city stands tall: [x, z, how wide, how high]. Jersey City, downtown Brooklyn, Long Island City,
+    // Williamsburg, Hoboken, Flushing, the Hub in the Bronx, Coney Island, St. George, Fordham, Jamaica
+    const HUBS = [[-3080, 2350, 650, 240], [3350, 3350, 620, 190], [2650, -4350, 500, 210], [2980, -350, 380, 110], [-2950, -1500, 380, 70], [10300, -6900, 430, 95],
+      [1500, -13700, 420, 60], [4300, 16250, 520, 80], [-2150, 12150, 260, 55], [2600, -16200, 380, 70], [9500, 800, 420, 70]];
+    // dens: how much of the ground is built. big: how large a lot is (further out the lots are read from higher up)
+    const far = (poly, x0, x1, z0, z1, step, dens = 0.62, big = 1) => {
       for (let z = z0; z < z1; z += step) for (let x = x0; x < x1; x += step) {
         const px = x + (R() - 0.5) * step * 0.7, pz = z + (R() - 0.5) * step * 0.7;
         if (!inside(poly, px, pz) || !inside(poly, px + 40, pz) || !inside(poly, px - 40, pz)) continue;
-        let hub = 0, top = 0; for (const h of hubs) { const k = bump(px, h[0], h[2]) * bump(pz, h[1], h[2]); if (k > hub) { hub = k; top = h[3]; } }
-        if (R() > 0.62 + hub) continue;
-        const w = 22 + 30 * R(), d = 22 + 30 * R(), tall = hub > 0.25 && R() < hub * 0.6;
+        let hub = 0, top = 0; for (const h of HUBS) { const k = bump(px, h[0], h[2]) * bump(pz, h[1], h[2]); if (k > hub) { hub = k; top = h[3]; } }
+        if (R() > dens + hub || farPark(px, pz) || taken(px, pz, 60, 60)) continue;
+        // the projects: a handful of the same brick slab, set out in a row among the low streets
+        if (hub < 0.12 && R() < 0.014) { const n = 3 + Math.floor(R() * 4), t = R() < 0.5, hh = 44 + 16 * R(); for (let i = 0; i < n; i++) addB(px + (t ? i * 52 : (i % 2) * 34), pz + (t ? (i % 2) * 34 : i * 52), t ? 22 : 58, t ? 58 : 22, 0, hh, 0, 4, 0.3 + 0.2 * R(), 14); continue; }
+        const w = (22 + 30 * R()) * big, d = (22 + 30 * R()) * big, tall = hub > 0.25 && R() < hub * 0.6;
         const h = tall ? top * (0.35 + 0.65 * R()) : 9 + 16 * R() + 30 * hub * R();
-        addB(px, pz, w, d, 0, h, R() * 0.5, tall ? (R() < 0.7 ? 2 : 3) : R() < 0.6 ? 0 : 1, 0.2 + 0.45 * R(), 14);
+        addB(px, pz, tall ? w / big : w, tall ? d / big : d, 0, h, R() * 0.5, tall ? (R() < 0.7 ? 2 : 3) : R() < 0.6 ? 0 : 1, 0.2 + 0.45 * R(), 14);
       }
     };
-    const farStep = detail < 0.9 ? 110 : 82;
-    far(JERSEY, -5600, -2200, -6500, 8200, farStep); await ctx.yield();
+
+    // ---------- THE OTHER BOROUGHS: what each is known by ----------
+    // (a second pass on this world. Brooklyn, Queens, the Bronx, Staten Island and the Jersey shore were a field of
+    // lights with low roofs near the water. They are now built far further out, each stands tall where it does, and
+    // each has its places: the ballparks under their lights, Coney Island's wheel and tower and beach, the airport's
+    // runways, the globe at Flushing, the red arch at Hell Gate, the cranes of the docks, the striped stacks by the
+    // river. What moves is further down: trains on the elevated lines, traffic on the highways, airliners in and out
+    // of the airport, an airship, fireworks off the beach.)
+    // parks and other dark ground [cx, cz, rx, rz, trees]: Prospect Park, Green-Wood, Flushing Meadows, Liberty State
+    // Park, Bronx Park, Van Cortlandt Park, Pelham Bay, Forest Park, the Staten Island greenbelt, the airport's field
+    const FARPARKS = [[5000, 6500, 720, 1180, 1500], [2950, 6550, 520, 620, 500], [10150, -5200, 760, 1500, 700], [-3350, 4750, 480, 950, 250], [3900, -16300, 700, 1200, 800],
+      [900, -19500, 900, 800, 400], [8200, -15800, 1300, 1000, 500], [7300, -1500, 1100, 600, 500], [-4300, 14800, 1400, 1700, 900], [8350, -9580, 1500, 560, 0]];
+    const farPark = (x, z) => FARPARKS.some((k) => ((x - k[0]) / k[2]) ** 2 + ((z - k[1]) / k[3]) ** 2 < 1.08);
+    const RED = [0.5, 0.13, 0.1], BRICK = [0.42, 0.22, 0.16], WHITE = [0.92, 0.9, 0.85];
+    // a ballpark: an oval bowl of seats about a field that glows under its lights, eight banks of lights on its rim
+    const stadium = (x, z, rx, rz, h, wall, field) => {
+      keep(x, z, rx * 2, rz * 2, 40); roofMark(x, z, rx * 1.5, rz * 1.5, h);
+      lm.lathe(x, z, [[rx, 0], [rx, h], [rx * 0.94, h], [rx * 0.62, h * 0.16], [rx * 0.6, 0]], 28, wall, 0.14, 1, rz / rx);
+      lm.lathe(x, z, [[rx * 1.005, h * 0.82], [rx * 1.005, h * 0.9]], 28, WHITE, 1.4, 1, rz / rx);                 // a band of light round the top
+      lm.lathe(x, z, [[rx * 0.6, 3.2], [0, 3.2]], 22, field, 2.4, 1, rz / rx);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.39, px = x + Math.cos(a) * rx * 1.03, pz = z + Math.sin(a) * rz * 1.03; lm.beam([px, h * 0.5, pz], [px, h + 24, pz], 3, 3, [0.3, 0.3, 0.32]); lm.box(px, h + 28, pz, 18, 8, 4, -a + Math.PI / 2, [1, 0.97, 0.9], 3.9); beacons.push([px, h + 28, pz, 1, 0.97, 0.9, 22, 0]); }
+    };
+    // a dockside crane: four legs, a cab, a boom out over the water
+    const crane = (x, z, out, col) => {
+      for (const [a, b] of [[-9, -12], [9, -12], [-9, 12], [9, 12]]) lm.beam([x + a, 0, z + b], [x + a, 52, z + b], 2.2, 2.2, col);
+      lm.box(x, 55, z, 22, 6, 28, 0, col, 0.1); lm.beam([x - out * 30, 60, z], [x + out * 62, 66, z], 3, 3, col); lm.beam([x, 60, z], [x, 84, z], 2, 2, col); lm.beam([x, 84, z], [x + out * 62, 66, z], 0.8, 0.8, col);
+      beacons.push([x, 86, z, 1, 0.2, 0.15, 5, 1.2 + R()]); beacons.push([x + out * 60, 62, z, 1, 0.85, 0.6, 5, 0]);
+    };
+    {
+      // BROOKLYN: the dark tower downtown and the old bank's clock tower, the arena, the arch at the park's gate, the docks
+      let y = tiers(3430, 3560, [[42, 42, 205], [32, 32, 90], [20, 20, 30]], 2, 0.3, 0); beacons.push([3430, y + 4, 3560, 1, 0.2, 0.15, 8, 1.6]);
+      y = tiers(3950, 4230, [[42, 36, 112], [24, 24, 34]], 1, 0.4, 5); lm.lathe(3950, 4230, [[11, y], [8, y + 9], [0, y + 14]], 8, [0.75, 0.6, 0.25], 0.9);
+      for (const s2 of [-1, 1]) beacons.push([3950 + s2 * 12.5, y - 12, 4230, 1, 0.9, 0.7, 7, 0]);                       // its clock faces
+      tiers(3250, 3250, [[36, 46, 180]], 2, 0.5, 0); tiers(3560, 3200, [[40, 36, 165]], 3, 0.5, 0); tiers(3150, 3600, [[34, 34, 150]], 2, 0.45, 0);
+      keep(3900, 4520, 220, 180, 20); roofMark(3900, 4520, 150, 110, 38);
+      lm.lathe(3900, 4520, [[98, 0], [104, 14], [96, 30], [62, 38], [34, 38]], 26, [0.32, 0.19, 0.11], 0.12, 1, 0.74); lm.lathe(3900, 4520, [[34, 37], [30, 33], [0, 33]], 18, [1, 0.9, 0.75], 1.6, 1, 0.74);   // the arena, and the light in its oculus
+      lm.box(4520, 13, 5180, 26, 26, 12, 0.5, STONE, 0.9); lm.box(4520, 28, 5180, 14, 5, 8, 0.5, COPPER, 0.8);             // the arch
+      for (let i = 0; i < 4; i++) crane(1720 + i * 12, 4250 + i * 190, -1, [0.2, 0.36, 0.56]);                             // Red Hook
+      for (let i = 0; i < 3; i++) crane(2330 + i * 150, 1450 - i * 60, -1, [0.5, 0.5, 0.52]);                              // the Navy Yard
+      // CONEY ISLAND: the wheel, the red tower with its wide top, the old coaster, the boardwalk's lamps, the lights of the park
+      const wx = 4300, wz = 16660, wy = 30, wr = 24, LUNA = [[1, 0.2, 0.35], [0.2, 0.6, 1], [1, 0.8, 0.2], [0.3, 1, 0.5], [1, 0.4, 0.9], [1, 1, 1], [1, 0.45, 0.1]];
+      for (const s2 of [-4, 4]) { lm.beam([wx - 14, 0, wz + s2], [wx, wy, wz + s2], 1.6, 1.6, WHITE, 0.5); lm.beam([wx + 14, 0, wz + s2], [wx, wy, wz + s2], 1.6, 1.6, WHITE, 0.5); }
+      for (let k = 0; k < 16; k++) {
+        const a0 = k / 16 * 6.2832, a1 = (k + 1) / 16 * 6.2832, P0 = [wx + Math.cos(a0) * wr, wy + Math.sin(a0) * wr, wz], P1 = [wx + Math.cos(a1) * wr, wy + Math.sin(a1) * wr, wz];
+        lm.beam(P0, P1, 0.9, 0.9, WHITE, 1.2); lm.beam([wx, wy, wz], P0, 0.5, 0.5, WHITE, 0.8); lm.box(P0[0], P0[1] - 2.4, wz, 3, 3, 3, 0, k % 2 ? [1, 0.25, 0.2] : [0.25, 0.5, 1], 2.2);
+        beacons.push([P0[0], P0[1], wz, k % 3 === 0 ? 1 : 0.3, k % 3 === 1 ? 1 : 0.4, k % 3 === 2 ? 1 : 0.3, 4.5, -(2 + k * 0.4)]);
+      }
+      lm.lathe(3880, 16690, [[5, 0], [1.6, 74], [0.9, 78]], 8, RED, 0.9); lm.lathe(3880, 16690, [[17, 77], [17, 79], [2, 81]], 12, RED, 1.2);
+      for (let k = 0; k < 12; k++) beacons.push([3880 + Math.cos(k / 12 * 6.283) * 17, 80, 16690 + Math.sin(k / 12 * 6.283) * 17, 1, 0.95, 0.8, 4, -(3 + k * 0.3)]);
+      for (let k = 0, prev = null; k <= 40; k++) { const t = k / 40, a = t * 6.2832, P = [4760 + Math.cos(a) * 150, 9 + 9 * (1 + Math.sin(a * 4 + 1)) + 6 * Math.sin(a), 16640 + Math.sin(a) * 34]; if (prev) { lm.beam(prev, P, 1.4, 0.9, WHITE, 0.9); if (k % 2) lm.beam([P[0], 0, P[2]], P, 0.7, 0.7, WHITE, 0.3); } prev = P; }   // the coaster
+      for (let x = 2500; x < 6200; x += 42) beacons.push([x, 9, 16790 + (x - 2500) * 0.045, 1, 0.74, 0.44, 3.4, 0]);                                 // the boardwalk
+      for (let i = 0; i < 110; i++) { const c = LUNA[Math.floor(R() * LUNA.length)]; beacons.push([3700 + R() * 1300, 5 + R() * 26, 16560 + R() * 190, c[0], c[1], c[2], 3.2, -(2 + 7 * R())]); }
+    }
+    {
+      // QUEENS: the towers at the river, the striped stacks, the ballpark and the tennis bowl, the globe, the airport
+      tiers(2720, -4520, [[38, 38, 232]], 2, 0.5, 0); tiers(2560, -4180, [[36, 62, 200]], 2, 0.5, 0); tiers(2840, -4260, [[34, 40, 170]], 2, 0.45, 0);
+      for (let i = 0; i < 3; i++) { const sx = 2260 + i * 46, sz = -5640; keep(sx, sz, 20, 20, 6); for (let b = 0; b < 7; b++) lm.lathe(sx, sz, [[7.5 - b * 0.42, b * 19], [7.5 - (b + 1) * 0.42, (b + 1) * 19]], 10, b % 2 ? WHITE : RED, 0.5); beacons.push([sx, 136, sz, 1, 0.2, 0.15, 7, 1.1 + i * 0.3]); }
+      stadium(9800, -6350, 150, 132, 38, BRICK, [0.12, 0.5, 0.14]); stadium(10160, -5120, 86, 86, 40, [0.24, 0.3, 0.5], [0.1, 0.3, 0.62]);
+      // the globe of steel, in its ring of fountains, and the three round towers beside it
+      const gx = 10080, gz = -5640, gr = 19, prof = []; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + i / 8 * Math.PI; prof.push([Math.max(0.01, Math.cos(a) * gr), 31 + Math.sin(a) * gr]); }
+      lm.lathe(gx, gz, prof, 14, STEEL, 0.45); lm.lathe(gx, gz, [[5, 0], [3, 12]], 6, STEEL, 0.4);
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 20; j++) { const a0 = j / 20 * 6.2832, a1 = (j + 1) / 20 * 6.2832, rr = gr + 5 + k * 4, tl = 0.5 + k * 0.5, q = (a) => [gx + Math.cos(a) * rr, 31 + Math.sin(a) * rr * Math.sin(tl), gz + Math.sin(a) * rr * Math.cos(tl)]; lm.beam(q(a0), q(a1), 0.7, 0.7, STEEL, 1.1); }
+      for (let k = 0; k < 24; k++) beacons.push([gx + Math.cos(k / 24 * 6.283) * 44, 4, gz + Math.sin(k / 24 * 6.283) * 44, 0.7, 0.88, 1, 4, 0]);
+      for (const [dx, dz, h2] of [[150, 110, 68], [176, 132, 52], [128, 138, 38]]) { lm.lathe(gx + dx, gz + dz, [[3, 0], [3, h2]], 8, STONE, 0.3); lm.lathe(gx + dx, gz + dz, [[13, h2], [14, h2 + 3], [0, h2 + 5]], 12, STONE, 0.5); }
+      // the airport: its terminal, its tower, and the lights of two runways
+      lm.box(8050, 9, -9210, 520, 18, 60, 0.05, [0.4, 0.42, 0.46], 0.16); lm.box(8050, 5, -9300, 300, 10, 40, 0.05, [0.3, 0.32, 0.36], -1); keep(8050, -9240, 560, 160, 10);
+      lm.lathe(8480, -9230, [[5, 0], [4, 52], [9, 58], [9, 64], [0, 66]], 10, [0.6, 0.62, 0.66], 0.5); beacons.push([8480, 68, -9230, 0.4, 1, 0.5, 9, 1.0]);
+    }
+    {
+      // THE BRONX: the ballpark across the Harlem River, the towers of the great housing estate far to the north-east
+      stadium(1150, -13060, 152, 132, 42, [0.62, 0.6, 0.55], [0.12, 0.5, 0.14]);
+      for (let i = 0; i < 16; i++) { const cx = 7250 + (i % 4) * 150 + Math.floor(i / 4) * 40, cz = -15250 + Math.floor(i / 4) * 170 + (i % 2) * 40; keep(cx, cz, 30, 70, 10); addB(cx, cz, i % 3 ? 24 : 62, i % 3 ? 62 : 24, 0, 78 + 26 * R(), 0, 4, 0.42, 14); }
+      // STATEN ISLAND: the ferry's hall, and the wooded hills behind the shore
+      lm.box(-1790, 9, 12300, 170, 16, 72, 0.35, [0.3, 0.42, 0.48], 0.7); keep(-1790, 12300, 200, 110, 10);
+      lm.lathe(-4300, 14800, [[1500, 2.4], [1050, 42], [520, 96], [150, 122], [0, 126]], 16, [0.035, 0.07, 0.035], 0, 1, 1.25);
+      // THE JERSEY SHORE: two tall ones at the water's edge, the port's cranes, the cliffs up the river
+      tiers(-3040, 2300, [[44, 44, 272]], 2, 0.5, 0); const gy = tiers(-2930, 2560, [[52, 44, 222]], 2, 0.5, 0); lm.frustum(-2930, 2560, gy, gy + 18, 52, 44, 52, 4, 0, GLASS, -1);
+      tiers(-3180, 2040, [[40, 40, 190]], 2, 0.45, 0); tiers(-3000, 2820, [[38, 44, 160]], 3, 0.5, 0);
+      for (let i = 0; i < 5; i++) crane(-3420, 6700 + i * 210, 1, [0.55, 0.3, 0.12]);
+      for (let i = 0; i < 9; i++) { const z0 = -15300 - i * 1100; lm.frustum(-2760 - i * 18, z0, 2, 82 + 22 * Math.sin(i * 1.7), 430, 1150, 250, 1000, 0.05, [0.07, 0.085, 0.06], 0); }
+    }
+
+    const farStep = detail < 0.9 ? 110 : 82, wide = detail < 0.9 ? 190 : 150;
+    far(JERSEY, -5600, -2200, -6500, 8200, farStep); far(JERSEY, -9000, -5600, -9000, 9000, wide, 0.5, 1.7); await ctx.yield();
     far(LONG_ISLAND, 1000, 5600, -9400, 8200, farStep); await ctx.yield();
-    far(BRONX, -900, 4200, -14500, -9700, farStep * 1.15);
+    far(LONG_ISLAND, 5600, 11600, -10600, 8200, wide, 0.52, 1.7); far(LONG_ISLAND, 800, 9000, 8200, 17000, wide * 0.85, 0.55, 1.5); await ctx.yield();
+    far(BRONX, -900, 4200, -14500, -9700, farStep * 1.15); far(BRONX, -1200, 9000, -19000, -14500, wide, 0.5, 1.7); far(BRONX, 4200, 9000, -14500, -10900, wide, 0.5, 1.7);
+    far(STATEN, -6200, -1500, 10400, 16800, wide, 0.4, 1.5);
+    // (closer set where the fight goes: about Coney Island, Flushing and the ballpark in the Bronx)
+    far(LONG_ISLAND, 2400, 6400, 14300, 16760, 96, 0.5, 1.1); far(LONG_ISLAND, 8600, 11500, -8300, -4300, 100, 0.45, 1.1); far(BRONX, 300, 2600, -14400, -11900, 100, 0.35, 1.1);
     far(ROOSEVELT, 1650, 1890, -6750, -3700, 60);
     await ctx.yield();
 
@@ -484,15 +577,33 @@ export default {
 
     // ---------- the far shores: a ground of lights ----------
     const flat = (poly, y) => { const sh = new THREE.Shape(poly.map((p) => new THREE.Vector2(p[0], -p[1]))); const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); return g; };
+    // the highways, as straight runs [ax, az, bx, bz]: the Brooklyn-Queens Expressway, the Long Island Expressway, the Grand
+    // Central, the Gowanus and the Belt, the Cross Bronx, the Deegan, the Turnpike
+    const HWY = [[2400, 2700, 3000, 300], [3000, 300, 3300, -2600], [3300, -2600, 3900, -5200], [2600, -4250, 6500, -3600], [6500, -3600, 11500, -4200], [4200, -8800, 8000, -8700], [8000, -8700, 10700, -6000],
+      [2400, 2700, 1750, 8000], [1750, 8000, 1350, 12500], [1350, 12500, 2650, 16250], [2650, 16250, 8500, 16700], [-900, -14900, 2500, -15200], [2500, -15200, 7000, -13800], [1500, -11000, 600, -13500], [600, -13500, 250, -17500],
+      [-4300, 9000, -3900, 0], [-3900, 0, -3500, -9000], [5200, -4620, 9500, 800]];
+    const RUNWAYS = [[7300, -9930, 9500, -9480], [8700, -10350, 8480, -8780]];
     const shoreMat = mat({
       depthWrite: false, depthTest: false, side: THREE.DoubleSide, vertexShader: WORLD_VERT,
-      fragmentShader: /* glsl */`varying vec3 vW; ${COMMON}
+      uniforms: { uPk: { value: new Float32Array(FARPARKS.flatMap((k) => k.slice(0, 4))) }, uHw: { value: new Float32Array(HWY.flat()) }, uRw: { value: new Float32Array(RUNWAYS.flat()) } },
+      fragmentShader: /* glsl */`varying vec3 vW; uniform vec4 uPk[10]; uniform vec4 uHw[18]; uniform vec4 uRw[2]; ${COMMON}
       void main(){
         vec2 p = vW.xz; float px = max(fwidth(p.x), fwidth(p.y));
         float region = vnoise(p / 2600. + 11.), ang = floor(region * 5.) * .37 + .2; mat2 rot = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)); vec2 q = rot * p;
         float dark = smoothstep(.56, .7, fbm(p / 1900. + 3.));                      // parks, yards, marsh: places without light
+        // the named parks, and the airport's field: an oval each, ragged at the edge
+        float park = 0., air = 0.;
+        for (int i = 0; i < 10; i++){ vec4 k = uPk[i]; vec2 e = (p - k.xy) / k.zw; float inn = 1. - smoothstep(.86, 1.04, dot(e, e) * (1. + .25 * (vnoise(p / 170. + float(i)) - .5))); if (i < 9) park = max(park, inn); else air = inn; }
+        float sand = smoothstep(16792., 16826., p.y) * step(2250., p.x);         // the beach
+        dark = max(dark, max(park, max(air, sand)));
         vec3 c = vec3(.03, .032, .036) * (uAmb * 2.2 + uSunCol * max(uSun.y, 0.) * .5) * (.8 + .4 * vnoise(p / 90.));
         c = mix(c, vec3(.018, .035, .02) * (uAmb * 2.2 + uSunCol * max(uSun.y, 0.) * .5), dark);
+        c = mix(c, mix(vec3(.03, .075, .028), vec3(.06, .11, .04), fbm(p / 70.)) * (uAmb * 2.4 + uSunCol * max(uSun.y, 0.) * .6), park);
+        c = mix(c, vec3(.024, .025, .03) * (uAmb * 2.2 + .01), air);
+        c = mix(c, vec3(.21, .19, .14) * (uAmb * 2.2 + uSunCol * max(uSun.y, 0.) * .6 + vec3(1., .7, .4) * uNight * .04), sand);
+        // the lake in the big park
+        { vec2 e = (p - vec2(5170., 7080.)) / vec2(230., 330.); float lk = 1. - smoothstep(.85, 1., dot(e, e) * (1. + .3 * (vnoise(p / 60.) - .5)));
+          if (lk > 0.) { vec3 V = normalize(vW - cameraPosition); vec3 Rv = reflect(V, vec3(0., 1., 0.)); c = mix(c, mix(vec3(.01, .02, .03), skyCol(vec3(Rv.x, abs(Rv.y), Rv.z)), .1 + .9 * pow(1. - abs(V.y), 4.)), lk); dark = max(dark, lk); } }
         // streets: lines of lamps, a fine grid and a wide one
         vec2 a = abs(fract(q / vec2(84., 240.) + .5) - .5) * vec2(84., 240.), b2 = abs(fract(q / 960. + .5) - .5) * 960.;
         float w1 = max(px * .8, 3.5), fine = max(1. - smoothstep(0., w1, a.x), 1. - smoothstep(0., w1, a.y)) * min(1., 5. / w1), wide = max(1. - smoothstep(0., w1 * 2.2, b2.x), 1. - smoothstep(0., w1 * 2.2, b2.y)) * min(1., 9. / w1);
@@ -501,8 +612,23 @@ export default {
         vec2 cell = floor(p / 26.), f = fract(p / 26.); float r = hash21(cell);
         float dot1 = (1. - smoothstep(0., .16 + px * .03, length(f - vec2(.25 + .5 * fract(r * 7.), .25 + .5 * fract(r * 13.))))) * step(.5, r);
         vec3 lc = mix(vec3(1., .7, .38), vec3(.7, .85, 1.), step(.86, fract(r * 23.)));
-        vec3 pts = mix(lc * dot1 * 2.2, vec3(1., .72, .42) * .1, smoothstep(2., 9., px));
+        vec3 pts = mix(lc * dot1 * 2.2, vec3(1., .72, .42) * .1, smoothstep(2., 9., px)) * mix(.3, 1., smoothstep(.25, 1.6, px));   // (flown over low, a yard light is a lamp, not a disc)
         c += (lamps + pts) * uNight * (1. - dark * .9);
+        // paths of lamps through the parks
+        { vec2 lc = floor(p / 38.), lf = fract(p / 38.); float lr = hash21(lc + 5.); c += vec3(1., .78, .5) * (1. - smoothstep(0., .1 + px * .02, length(lf - vec2(.3 + .4 * fract(lr * 3.), .3 + .4 * fract(lr * 7.))))) * step(.82, lr) * park * uNight * 1.6 * (1. - smoothstep(2., 8., px)); }
+        // the highways: a dark road, and on each side of it a stream of lamps, white coming and red going
+        for (int i = 0; i < 18; i++){ vec4 sg = uHw[i]; vec2 ab = sg.zw - sg.xy; float L = length(ab); vec2 d = ab / L; float t = clamp(dot(p - sg.xy, d), 0., L), acr = dot(p - sg.xy, vec2(-d.y, d.x)), off = length(p - sg.xy - d * t);
+          float on = 1. - smoothstep(15., 18. + px, off); if (on <= 0.) continue;
+          c = mix(c, vec3(.03, .03, .036) * (uAmb * 2.2 + .01), on * .85);
+          float way = acr > 0. ? 1. : -1., u = t / 32. - way * uTime * .95 + float(i) * 3.3, n = floor(u), f = fract(u);
+          float car = step(hash21(vec2(n, float(i) * 2. + way)), .6) * (1. - smoothstep(0., .13, abs(f - .5))) * (1. - smoothstep(2.5, 6. + px, abs(abs(acr) - 7.5)));
+          vec3 lampc = way > 0. ? vec3(1., .93, .78) * 2.8 : vec3(1., .07, .03) * 2.;
+          c += on * (mix(lampc * car, vec3(1., .5, .28) * .36, smoothstep(.6, 2.6, px)) + vec3(1., .62, .3) * .05) * uNight; }
+        // the runways: tarmac with a broken white line, and blue lamps about the field
+        for (int i = 0; i < 2; i++){ vec4 sg = uRw[i]; vec2 ab = sg.zw - sg.xy; float L = length(ab); vec2 d = ab / L; float t = dot(p - sg.xy, d), acr = abs(dot(p - sg.xy, vec2(-d.y, d.x)));
+          float on = step(0., t) * step(t, L) * (1. - smoothstep(22., 24. + px, acr)); c = mix(c, vec3(.02, .02, .024) * (uAmb * 2.4 + .02), on);
+          c += vec3(.9, .9, .85) * step(.5, fract(t / 60.)) * (1. - smoothstep(.7, 1.4 + px, acr)) * on * (.05 + .3 * uNight) * (1. - smoothstep(1., 5., px)); }
+        if (air > 0.) { vec2 cell = floor(p / 46.), f = fract(p / 46.); c += vec3(.15, .35, 1.) * (1. - smoothstep(0., .12 + px * .03, length(f - .5))) * step(.6, hash21(cell)) * air * uNight * 1.5 * (1. - smoothstep(2., 8., px)); }
         gl_FragColor = vec4(haze(c, vW), 1.);
       }`,
     });
@@ -637,6 +763,24 @@ export default {
     bridge(br, [1270, zOf(59.5)], [2250, zOf(59.5) - 340], { deck: 40, tower: 106, width: 30, main: 0.34, truss: true, col: [0.48, 0.44, 0.4], lamp: [1, 0.85, 0.6] });                 // Queensboro
     bridge(br, [-1300, -14700], [-2550, -14900], { deck: 65, tower: 184, width: 36, main: 0.72, col: [0.62, 0.64, 0.66] });                                                             // George Washington
     bridge(br, [-1480, 13200], [780, 13000], { deck: 70, tower: 211, width: 34, main: 0.6, col: [0.5, 0.55, 0.6] });                                                                   // the Narrows
+    bridge(br, [2380, -8980], [2560, -10230], { deck: 44, tower: 98, width: 30, main: 0.5, col: [0.5, 0.52, 0.55] });                                                                  // the Triborough
+    bridge(br, [8600, -10430], [8760, -11180], { deck: 46, tower: 115, width: 28, main: 0.6, col: [0.55, 0.57, 0.6] });                                                               // the Whitestone
+    // Hell Gate: the railway's red arch of steel, between two towers of stone
+    { const a = [2760, -9230], b = [3010, -9960], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), dy = 44, N = 18;
+      const at = (t, yy, sd = 0) => [a[0] + dx * t + dz / L * sd, yy, a[1] + dz * t - dx / L * sd], low = (t) => 18 + 74 * 4 * t * (1 - t), high = (t) => 52 + 62 * 4 * t * (1 - t);
+      br.beam(at(-0.3, dy), at(1.3, dy), 18, 3, RED);
+      for (const sd of [-8, 8]) for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N; br.beam(at(t0, low(t0), sd), at(t1, low(t1), sd), 2.6, 2.6, RED); br.beam(at(t0, high(t0), sd), at(t1, high(t1), sd), 2.2, 2.2, RED); br.beam(at(t0, low(t0), sd), at(t1, high(t1), sd), 1, 1, RED); br.beam(at(t1, low(t1), sd), at(t1, high(t1), sd), 1, 1, RED); if (low(t1) > dy + 3) br.beam(at(t1, dy, sd), at(t1, low(t1), sd), 0.7, 0.7, RED); }
+      for (const t of [-0.03, 1.03]) { br.box(at(t, 0)[0], 38, at(t, 0)[2], 26, 76, 22, Math.atan2(dx, dz), [0.5, 0.47, 0.4], 0.25); points.push([...at(t, 80), 1, 0.2, 0.15, 6, 1.4]); }
+      for (let i = 0; i <= 10; i++) points.push([...at(i / 10, high(i / 10) + 2), 1, 0.75, 0.5, 3, 0]); }
+    // three low bridges over the Harlem River
+    for (const [x0, x1, z] of [[300, 640, -12500], [240, 480, -13320], [-60, 250, -15420]]) { br.beam([x0, 20, z], [x1, 20, z + 30], 16, 3, [0.3, 0.34, 0.3]); for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = (k + 1) / 6, hy = (t) => 20 + 26 * 4 * t * (1 - t); br.beam([x0 + (x1 - x0) * t0, hy(t0), z + 30 * t0], [x0 + (x1 - x0) * t1, hy(t1), z + 30 * t1], 1.6, 1.6, [0.3, 0.34, 0.3]); points.push([x0 + (x1 - x0) * t1, 24, z + 30 * t1, 1, 0.7, 0.4, 2.6, 0]); } }
+    // THE ELEVATED LINES: the Flushing line, the line over the Williamsburg Bridge, Jerome Avenue, the line to Coney Island,
+    // and the railway down the Jersey shore. A dark deck on legs; the trains that run on them are lights (update, below).
+    const LINES = [[[2720, 16, -4300], [5200, 16, -4620], [8200, 16, -5600], [10250, 16, -6650]], [[1700, 47, 760], [2900, 47, 300], [4500, 16, 900], [6600, 16, 1900]], [[1210, 16, -12600], [1500, 16, -15000], [1720, 16, -18600]],
+      [[3500, 16, 8500], [4000, 16, 12500], [4260, 16, 16480]], [[-3650, 12, -6000], [-3450, 12, 0], [-3750, 12, 6200]]];
+    for (const ln of LINES) for (let i = 0; i < ln.length - 1; i++) { const A2 = ln[i], B2 = ln[i + 1]; if (A2[1] > 30 && B2[1] > 30) continue;   // (on the bridge the deck is the bridge's)
+      br.beam([A2[0], A2[1] - 2, A2[2]], [B2[0], B2[1] - 2, B2[2]], 9, 1.6, [0.11, 0.12, 0.13]);
+      const n = Math.round(Math.hypot(B2[0] - A2[0], B2[2] - A2[2]) / 90); for (let k = 0; k <= n; k++) { const t = k / n, x = A2[0] + (B2[0] - A2[0]) * t, z = A2[2] + (B2[2] - A2[2]) * t, y = A2[1] + (B2[1] - A2[1]) * t - 3; br.beam([x, 0, z], [x, y, z], 1.4, 1.4, [0.11, 0.12, 0.13]); } }
     await ctx.yield();
 
     // piers on the Hudson, and Times Square's signs
@@ -677,6 +821,7 @@ export default {
       for (let i = 0; i < 1100 * detail; i++) { const p = PARKS[1 + Math.floor(R() * (PARKS.length - 1))]; spots.push([p[0] + R() * (p[1] - p[0]), p[2] + R() * (p[3] - p[2])]); }
       for (let i = 0; i < 500; i++) { const x = 520 + R() * 600, z = 3720 + R() * 1060; if (inside(GOVERNORS, x, z)) spots.push([x, z]); }
       for (let i = 0; i < 90; i++) { const a = R() * 6.283, r = 72 + R() * 34; spots.push([LIB[0] + Math.cos(a) * r, LIB[1] + Math.sin(a) * r * 1.45]); }
+      for (const k of FARPARKS) for (let i = 0; i < k[4] * detail; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 0.94, x = k[0] + Math.cos(a) * r * k[2], z = k[1] + Math.sin(a) * r * k[3]; if (((x - 5170) / 250) ** 2 + ((z - 7080) / 350) ** 2 > 1) spots.push([x, z]); }
       const trees = new THREE.InstancedMesh(tg, solidMat, spots.length), col = new Float32Array(spots.length * 3);
       spots.forEach((sp, i) => { const r = 4.5 + 4.5 * R(); _m.compose(_p.set(sp[0], LAND_Y + r * 0.2, sp[1]), _q.setFromAxisAngle(UP, R() * 6.283), _s.set(r, r * (1.1 + 0.6 * R()), r)); trees.setMatrixAt(i, _m); const k = 0.5 + 0.6 * R(), warm = R() < 0.12 ? R() : 0; col[i * 3] = (0.08 + 0.18 * warm) * k; col[i * 3 + 1] = (0.19 - 0.05 * warm) * k; col[i * 3 + 2] = 0.06 * k; });
       // (each tree's colour is its own: the shape's colour attribute, one value an instance)
@@ -692,6 +837,17 @@ export default {
     // ---------- the lights that are points: beacons, the bridges' necklaces, the torch, the diamonds ----------
     const air = [];   // helicopters and airliners: [index into the points, from, to, seconds, phase]
     for (let i = 0; i < 7; i++) { const high = i > 3, a = [(-9000 + R() * 18000), high ? 1500 + R() * 1500 : 260 + R() * 260, 9000], b = [(-9000 + R() * 18000), a[1] + (high ? -500 : 60), -19000]; air.push([points.length, i % 2 ? a : b, i % 2 ? b : a, high ? 150 + R() * 60 : 300 + R() * 120, R()]); points.push([0, 0, 0, 1, 1, 1, high ? 14 : 5, 0.9]); points.push([0, 0, 0, 1, 0.15, 0.1, high ? 12 : 4, 0.9]); }
+    // airliners in and out of the airport: one down the approach, two away
+    for (const [a, b, secs] of [[[17000, 950, -8300], [9500, 12, -9480], 95], [[7300, 12, -9930], [-6000, 2300, -13500], 110], [[8480, 12, -8780], [9900, 2600, 9000], 125]]) { air.push([points.length, a, b, secs, R()]); points.push([0, 0, 0, 1, 1, 1, 9, 0.9]); points.push([0, 0, 0, 1, 0.15, 0.1, 8, 0.9]); }
+    // the runways' edge lamps, green at one end and red at the other
+    for (const rw of RUNWAYS) { const dx = rw[2] - rw[0], dz = rw[3] - rw[1], L = Math.hypot(dx, dz), n = Math.round(L / 60); for (let k = 0; k <= n; k++) for (const sd of [-24, 24]) points.push([rw[0] + dx * k / n + dz / L * sd, 4, rw[1] + dz * k / n - dx / L * sd, k === 0 ? 0.2 : k === n ? 1 : 1, k === 0 ? 1 : k === n ? 0.15 : 0.97, k === 0 ? 0.3 : k === n ? 0.1 : 0.9, 3.2, 0]); }
+    // the trains: eight lit cars each, two or three to a line, running end to end and back
+    const trains = [];
+    for (const ln of LINES) { const cum = [0]; for (let i = 1; i < ln.length; i++) cum.push(cum[i - 1] + Math.hypot(ln[i][0] - ln[i - 1][0], ln[i][1] - ln[i - 1][1], ln[i][2] - ln[i - 1][2]));
+      for (let k = 0; k < (cum[cum.length - 1] > 6000 ? 3 : 2); k++) { trains.push({ ln, cum, L: cum[cum.length - 1], at: points.length, ph: R() * 2, sp: 17 + 5 * R() }); for (let c = 0; c < 8; c++) points.push([0, -500, 0, 1, 0.86, 0.6, 3.6, 0]); } }
+    // fireworks off the beach at Coney Island, after dark: three shells in turn, each a rising light and then a burst
+    const FW = { at: points.length, n: 36, shells: H.night > 0.5 ? 3 : 0, dir: [] };
+    for (let i = 0; i < FW.shells * FW.n; i++) { points.push([0, -500, 0, 1, 1, 1, 7, 0]); const a = R() * 6.283, e = Math.acos(2 * R() - 1), k = 0.75 + 0.25 * R(); FW.dir.push(Math.sin(e) * Math.cos(a) * k, Math.cos(e) * k, Math.sin(e) * Math.sin(a) * k); }
     const pg = new THREE.BufferGeometry(), pPos = new Float32Array(points.length * 3), pCol = new Float32Array(points.length * 3), pInf = new Float32Array(points.length * 2);
     points.forEach((p, i) => { pPos.set([p[0], p[1], p[2]], i * 3); pCol.set([p[3], p[4], p[5]], i * 3); pInf.set([p[6], p[7]], i * 2); });
     pg.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pg.setAttribute('aCol', new THREE.BufferAttribute(pCol, 3)); pg.setAttribute('aInf', new THREE.BufferAttribute(pInf, 2));
@@ -717,6 +873,13 @@ export default {
     boat(94, [0.9, 0.42, 0.08], [1, 0.75, 0.45], 1.6, [-950, 11500], [30, 3500], 420);
     boat(40, [0.85, 0.85, 0.9], [1, 0.85, 0.6], 1.4, [-1900, 2600], [-2300, 5000], 260); boat(40, [0.85, 0.85, 0.9], [1, 0.85, 0.6], 1.4, [1950, -8000], [1600, 2400], 520);
     boat(120, [0.12, 0.13, 0.15], [0.4, 0.4, 0.42], 0.5, [-2300, -16000], [-2350, 800], 900); boat(70, [0.3, 0.1, 0.08], [0.5, 0.5, 0.5], 0.5, [2050, 1400], [1750, -8800], 700);
+    boat(260, [0.08, 0.1, 0.18], [0.55, 0.28, 0.16], 0.35, [-700, 12600], [-1450, 6300], 1500); boat(34, [0.5, 0.12, 0.08], [0.6, 0.6, 0.55], 0.9, [-2650, 9600], [-1950, 6900], 600);          // a container ship coming up the bay; a tug
+    boat(46, [0.85, 0.85, 0.9], [1, 0.85, 0.6], 1.4, [1960, 1300], [2040, -3700], 300); boat(46, [0.85, 0.85, 0.9], [1, 0.85, 0.6], 1.4, [1500, 14600], [430, 6100], 760); boat(60, [0.9, 0.9, 0.92], [1, 0.8, 0.5], 1.5, [-2080, -9000], [-2180, -1800], 640);
+    // an airship, lit, going slowly round over Brooklyn and Queens
+    const blimp = (() => { const m = mesher(), prof = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i / 10 * Math.PI; prof.push([Math.max(0.01, Math.cos(a) * 13), Math.sin(a) * 13]); }
+      m.lathe(0, 0, prof, 12, [0.75, 0.78, 0.82], 0.55, 3.3, 1); m.box(2, -14.5, 0, 14, 4, 4.5, 0, [0.25, 0.27, 0.3], 0.8); m.box(0, 0, 13.2, 30, 9, 0.4, 0, [1, 0.8, 0.3], 3.2); m.box(0, 0, -13.2, 30, 9, 0.4, 0, [1, 0.8, 0.3], 3.2);
+      for (const [w, h, d] of [[11, 0.8, 22], [11, 22, 0.8]]) m.box(-37, 0, 0, w, h, d, 0, [0.6, 0.15, 0.12], 0.4);
+      const mesh = new THREE.Mesh(m.geometry(), solidMat); mesh.frustumCulled = false; mesh.raycast = () => {}; scene.add(mesh); return mesh; })();
 
     const pois = [
       { at: new THREE.Vector3(LIB[0], 80, LIB[1]), from: 0, to: uAt(3), weight: 0.6, fade: 0.35 },
@@ -728,6 +891,10 @@ export default {
     const tmpA = new THREE.Vector3();
     return {
       scene, path, duration: 150, roofAt,
+      // the places a fight is fought over (core/arena.js: each wave's capital ship stands over one of them)
+      sites: [{ name: 'the harbour, by the Statue of Liberty', x: -2350, z: 5300 }, { name: 'downtown Brooklyn', x: 3420, z: 3500 }, { name: 'Long Island City, in Queens', x: 2650, z: -4400 },
+        { name: 'the ballpark in the Bronx', x: 1150, z: -13050 }, { name: 'Midtown, at the park\'s edge', x: -380, z: -5300, big: true }, { name: 'Coney Island', x: 4300, z: 16300 }, { name: 'Jersey City', x: -3050, z: 2400 },
+        { name: 'Flushing Meadows, in Queens', x: 10050, z: -5650 }, { name: 'Staten Island, at the ferry', x: -1850, z: 12300 }, { name: 'the airport', x: 8300, z: -9500 }],
       camera: { fov: 62, near: 1, far: 90000, sway: 0.6, bank: 0.7 },
       pois,
       portal: { shape: 'circle', radius: 42, color: '#ffc98a', glow: 1, revealDistance: 1300 },
@@ -738,6 +905,19 @@ export default {
         for (const b of boats) { const t = ((time / b.secs + b.ph) % 1), x = b.from[0] + (b.to[0] - b.from[0]) * t, z = b.from[1] + (b.to[1] - b.from[1]) * t; b.mesh.position.set(x, 0.4, z); b.mesh.rotation.y = Math.atan2(-(b.to[1] - b.from[1]), b.to[0] - b.from[0]); }
         const pos = pg.attributes.position;
         for (const a of air) { const t = ((time / a[3] + a[4]) % 1); tmpA.set(a[1][0] + (a[2][0] - a[1][0]) * t, a[1][1] + (a[2][1] - a[1][1]) * t, a[1][2] + (a[2][2] - a[1][2]) * t); pos.setXYZ(a[0], tmpA.x, tmpA.y, tmpA.z); pos.setXYZ(a[0] + 1, tmpA.x, tmpA.y - 3, tmpA.z + 6); }
+        // the trains, to and fro along their lines
+        for (const tr of trains) { const u2 = (time * tr.sp / tr.L + tr.ph) % 2, head = (u2 < 1 ? u2 : 2 - u2) * tr.L, back = u2 < 1 ? -1 : 1;
+          for (let c = 0; c < 8; c++) { const d = Math.min(tr.L, Math.max(0, head + back * c * 19)); let i = 1; while (i < tr.cum.length - 1 && tr.cum[i] < d) i++; const A2 = tr.ln[i - 1], B2 = tr.ln[i], t = (d - tr.cum[i - 1]) / Math.max(1e-6, tr.cum[i] - tr.cum[i - 1]); pos.setXYZ(tr.at + c, A2[0] + (B2[0] - A2[0]) * t, A2[1] + (B2[1] - A2[1]) * t + 2.5, A2[2] + (B2[2] - A2[2]) * t); } }
+        // the airship
+        { const a = time / 700 * 6.2832 + 1; blimp.position.set(5200 + Math.cos(a) * 2700, 540 + 30 * Math.sin(time * 0.05), 1700 + Math.sin(a) * 3400); blimp.rotation.y = Math.atan2(-Math.cos(a) * 3400, -Math.sin(a) * 2700); }
+        // the fireworks
+        if (FW.shells) { const col = pg.attributes.aCol, PAL = [[1, 0.3, 0.25], [0.3, 1, 0.45], [0.35, 0.55, 1], [1, 0.85, 0.3], [1, 0.4, 0.9], [1, 1, 1]];
+          for (let b = 0; b < FW.shells; b++) { const T = 5.4, tt = (time + b * 1.9) % T, n = Math.floor((time + b * 1.9) / T), h1 = Math.abs(Math.sin(n * 12.9898 + b * 78.233) * 43758.5453) % 1, h2 = Math.abs(Math.sin(n * 39.346 + b * 11.135) * 24634.6345) % 1;
+            const cx = 3500 + h1 * 1700, cz = 17260 + h2 * 120, top = 230 + 100 * h2, pc = PAL[(n + b * 2) % PAL.length], o = FW.at + b * FW.n;
+            for (let i = 0; i < FW.n; i++) { const j = (b * FW.n + i) * 3;
+              if (tt < 1) { if (i === 0) { pos.setXYZ(o, cx, 12 + (top - 12) * (1 - (1 - tt) * (1 - tt)), cz); col.setXYZ(o, 1, 0.8, 0.5); } else pos.setXYZ(o + i, 0, -500, 0); }
+              else { const t2 = tt - 1, k = 105 * (1 - Math.exp(-t2 * 1.9)), f = Math.max(0, 1 - t2 / 2.6); pos.setXYZ(o + i, cx + FW.dir[j] * k, top + FW.dir[j + 1] * k - 16 * t2 * t2, cz + FW.dir[j + 2] * k); col.setXYZ(o + i, pc[0] * f * f * 1.6, pc[1] * f * f * 1.6, pc[2] * f * f * 1.6); } } }
+          col.needsUpdate = true; }
         pos.needsUpdate = true;
       },
       dispose() { lightMap.dispose(); },

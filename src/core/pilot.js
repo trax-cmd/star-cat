@@ -430,7 +430,7 @@ export class Pilot {
     this.on = true; this._place(); this.onChange(true);
     // (how to fly is on the title page now. It used to come up here as a paragraph across the flight, which could be
     // neither read nor flown past. The two test flights, which have no title page, keep one short line each.)
-    if (this.battle) this.say('Air battle: the enemies come at you in waves. Shot down, the fight starts again from wave 1', 5000);
+    if (this.battle) this.say('The Battle for New York: bring down each wave\'s carrier. The gold arrow points to it', 6000);
     else if (this.free) this.say('Free flight: no enemies, no damage, no portal. T hands the flight back', 4000);
   }
   // everything of a flight that starts from nothing (sound: the jet's sound is woken, which needs a key press or a click)
@@ -505,7 +505,7 @@ export class Pilot {
       w = 0.62 + 0.38 * soft(k01(k / 0.75));
       if (k >= 1) { this._stageEnd(A); return false; }
     }
-    S.wave = wave; S.look = look; S.w = w;
+    S.wave = wave; S.turn = look; S.w = w;   // (turn: his head, turned; S.look is where the title's lens looks)
     this.kick *= Math.exp(-dt * 4.5);
     const cruise = A.path.length / Math.max(1, A.duration);
     this.sound.set(Math.max(0.2, this.speed / Math.max(1e-6, cruise * 1.5)), this.boost, 0, 0);
@@ -524,7 +524,7 @@ export class Pilot {
   _stagePlace() {
     const S = this.st, u = this.unit, c = this.cat, d = this.cat2;
     this._place();
-    const o = { run: S.run, step: S.step, tuck: S.tuck, wave: S.wave || 0, look: S.look || 0 };
+    const o = { run: S.run, step: S.step, tuck: S.tuck, wave: S.wave || 0, look: S.turn || 0 };
     c.root.visible = d.root.visible = !S.hidden;
     c.root.position.copy(S.cat); c.root.position.y += S.catY; c.root.rotation.set(0, S.catYaw, 0); c.root.scale.setScalar(CAT * u * S.catK);
     pose(c, S.all, o); pose(d, S.all, o);
