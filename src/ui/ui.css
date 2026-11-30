@@ -56,6 +56,7 @@ body.piloting #callout { display: block; }
 body.freefly #score, body.freefly #guide, body.freefly #callout, body.freefly #hurt, body.freefly .lockon, body.freefly .score-pop { display: none !important; }   /* free flight: no game on the screen */
 body.battle #guide { display: none !important; }   /* the fight in free flight: no route to point back to */
 .foe-arrow { display: none; position: fixed; z-index: 21; width: 0; height: 0; margin: -9px 0 0 -8px; border-left: 16px solid #ff4a3a; border-top: 9px solid transparent; border-bottom: 9px solid transparent; pointer-events: none; filter: drop-shadow(0 0 5px rgba(255,60,40,0.9)); }
+.foe-arrow.goal { margin: -13px 0 0 -12px; border-left: 24px solid #ffd34a; border-top-width: 13px; border-bottom-width: 13px; filter: drop-shadow(0 0 7px rgba(255,210,80,0.95)); }   /* the wave's objective (arena.js) */
 .foe-arrow.aid { border-left-color: #35e06a; filter: drop-shadow(0 0 5px rgba(60,255,120,0.9)); }
 body.piloting .foe-arrow.on { display: block; }
 #crash { display: none; position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 30; max-width: min(760px, 92vw); padding: 10px 14px; border-radius: 10px; background: rgba(20,8,8,0.9); box-shadow: 0 0 0 1px rgba(255,120,100,0.6), 0 8px 30px rgba(0,0,0,0.5); color: #ffe9e4; font: 500 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -273,6 +274,10 @@ tr.sc-you td { color: #ffd34a; font-weight: 700; }
 #sc-foot { position: absolute; left: calc(clamp(24px, 4vw, 64px) + env(safe-area-inset-left, 0px)); bottom: clamp(56px, 10vh, 96px); pointer-events: auto; }
 #sc-start, #sc-again { font: italic 900 clamp(20px, 2.4vw, 32px)/1 "Arial Black", "Segoe UI Black", Impact, ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; padding: 14px 48px 15px; border: 0; border-radius: 999px; cursor: pointer;
   color: #2a1200; background: linear-gradient(180deg, #ffe07a, #ff8a1c); box-shadow: 0 6px 0 #8a3a00, 0 0 34px rgba(255, 150, 40, 0.5); animation: sc-pulse 1.6s ease-in-out infinite; }
+#sc-row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+#sc-battle { font: 700 clamp(11px, 1.05vw, 14px)/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; padding: 13px 20px; cursor: pointer; color: #ffd9a0; background: rgba(20, 10, 4, 0.55); border: 1.5px solid rgba(255, 170, 70, 0.75); border-radius: 999px; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#sc-battle:hover { background: rgba(255, 150, 40, 0.24); color: #fff; }
+#sc-battle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #sc-start:hover, #sc-again:hover { filter: brightness(1.08); }
 #sc-start:active, #sc-again:active { transform: translateY(3px); box-shadow: 0 3px 0 #8a3a00, 0 0 34px rgba(255, 150, 40, 0.5); }
 #sc-start:focus-visible, #sc-again:focus-visible, #sc-home:focus-visible, #sc-save:focus-visible, #sc-name:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
