@@ -1,6 +1,6 @@
 # Star Cat
 
-Star Cat is a free, non-commercial game: you fly Cat McSky's jet through generated worlds, each reached through a portal in the last. Play it at [trax-cmd.github.io/star-cat](https://trax-cmd.github.io/star-cat/).
+Star Cat is a free, non-commercial game: you fly Cat McSky's jet through generated worlds, each reached through a portal in the last. Play it at [starcat.traxnyc.com](https://starcat.traxnyc.com/).
 
 **It is a modification of [Portals](https://github.com/emollick/ai-portals) by Ethan Mollick and his AI agents** ([the original site](https://portals-endless-worlds.netlify.app)). The 471 worlds and the engine that flies them are that work, unchanged apart from the hooks the game needed. What was added here, in November 2026: the jet and its controls, the targets, enemies and scoring, the jet's sound, the title screen, Cat McSky, and the board of best runs (the files named under "added in this local copy" below, chiefly `src/core/pilot.js`, `targets.js`, `sight.js`, `jetsound.js`, `starcat.js`, `arena.js`, `crash.js` and `src/ui/starcat-ui.js`).
 
